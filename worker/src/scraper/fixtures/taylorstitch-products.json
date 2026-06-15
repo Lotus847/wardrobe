@@ -1,0 +1,329 @@
+{
+  "products": [
+    {
+      "id": 7391323488333,
+      "title": "The Apres Pant in Black Indigo Sashiko",
+      "handle": "apres-pant-in-black-indigo-sashiko-2508",
+      "published_at": "2025-09-08T13:22:11-07:00",
+      "vendor": "Taylor Stitch",
+      "product_type": "Bottoms",
+      "tags": [
+        "25_BFCM_MSRP",
+        "b2b",
+        "Best Sellers",
+        "BOTTOMS"
+      ],
+      "options": [
+        {
+          "name": "Size",
+          "position": 1,
+          "values": [
+            "XS",
+            "S",
+            "M",
+            "L",
+            "XL",
+            "XXL"
+          ]
+        }
+      ],
+      "images": [
+        {
+          "src": "https://cdn.shopify.com/s/files/1/0070/1922/files/instock_m_q325_The_Apres_Pant_BlackIndigoSashiko_portrait_001.jpg?v=1755711989"
+        }
+      ],
+      "variants": [
+        {
+          "id": 41473871904845,
+          "title": "XS",
+          "option1": "XS",
+          "sku": "2508APCSXS",
+          "available": true,
+          "price": "128.00"
+        },
+        {
+          "id": 41473871937613,
+          "title": "S",
+          "option1": "S",
+          "sku": "2508APCSS",
+          "available": true,
+          "price": "128.00"
+        },
+        {
+          "id": 41473871970381,
+          "title": "M",
+          "option1": "M",
+          "sku": "2508APCSM",
+          "available": true,
+          "price": "128.00"
+        },
+        {
+          "id": 41473872003149,
+          "title": "L",
+          "option1": "L",
+          "sku": "2508APCSL",
+          "available": true,
+          "price": "128.00"
+        },
+        {
+          "id": 41473872035917,
+          "title": "XL",
+          "option1": "XL",
+          "sku": "2508APCSXL",
+          "available": true,
+          "price": "128.00"
+        },
+        {
+          "id": 41473872068685,
+          "title": "XXL",
+          "option1": "XXL",
+          "sku": "2508APCSXXL",
+          "available": true,
+          "price": "128.00"
+        }
+      ]
+    },
+    {
+      "id": 6842858766413,
+      "title": "The Apres Pant in Black Cherry Sashiko",
+      "handle": "apres-pant-in-black-cherry-sashiko-2307",
+      "published_at": "2023-07-17T11:19:20-07:00",
+      "vendor": "Taylor Stitch",
+      "product_type": "Bottoms",
+      "tags": [
+        "2023_MEMORIALDAY",
+        "22_YES",
+        "22_YES_20",
+        "24_BFCM_priced"
+      ],
+      "options": [
+        {
+          "name": "Size",
+          "position": 1,
+          "values": [
+            "XS",
+            "S",
+            "M",
+            "L",
+            "XL",
+            "XXL"
+          ]
+        }
+      ],
+      "images": [
+        {
+          "src": "https://cdn.shopify.com/s/files/1/0070/1922/files/6842858766413_apres-pant-in-black-cherry-sashiko-2307_01.jpg?v=1762272100"
+        }
+      ],
+      "variants": [
+        {
+          "id": 40020798734413,
+          "title": "XS",
+          "option1": "XS",
+          "sku": "2307APBCSXS",
+          "available": false,
+          "price": "70.80"
+        },
+        {
+          "id": 40020798767181,
+          "title": "S",
+          "option1": "S",
+          "sku": "2307APBCSS",
+          "available": false,
+          "price": "70.80"
+        },
+        {
+          "id": 40020798799949,
+          "title": "M",
+          "option1": "M",
+          "sku": "2307APBCSM",
+          "available": false,
+          "price": "70.80"
+        },
+        {
+          "id": 40020798832717,
+          "title": "L",
+          "option1": "L",
+          "sku": "2307APBCSL",
+          "available": true,
+          "price": "70.80"
+        },
+        {
+          "id": 40020798865485,
+          "title": "XL",
+          "option1": "XL",
+          "sku": "2307APBCSXL",
+          "available": true,
+          "price": "70.80"
+        },
+        {
+          "id": 40020798898253,
+          "title": "XXL",
+          "option1": "XXL",
+          "sku": "2307APBCSXXL",
+          "available": true,
+          "price": "70.80"
+        }
+      ]
+    },
+    {
+      "id": 3757743876,
+      "title": "6 Point Pant in Olive Drab Oxford",
+      "handle": "6-point-pant-in-olive-drab-oxford",
+      "published_at": "2020-06-05T10:47:41-07:00",
+      "vendor": "None",
+      "product_type": "Pants",
+      "tags": [
+        "24_BFCM_priced",
+        "ARCHIVE",
+        "chino-variant-oos",
+        "no_criteo"
+      ],
+      "options": [
+        {
+          "name": "Size",
+          "position": 1,
+          "values": [
+            "30",
+            "34"
+          ]
+        }
+      ],
+      "images": [
+        {
+          "src": "https://cdn.shopify.com/s/files/1/0070/1922/products/BROWN_PANT_1_4412e046-39a8-465f-90aa-7fc286ee6028.jpg?v=1762198081"
+        }
+      ],
+      "variants": [
+        {
+          "id": 11421785284,
+          "title": "30",
+          "option1": "30",
+          "sku": "1509AHC6PPODO30",
+          "available": false,
+          "price": "138.00"
+        },
+        {
+          "id": 11421785476,
+          "title": "34",
+          "option1": "34",
+          "sku": "1509AHC6PPODO34",
+          "available": false,
+          "price": "138.00"
+        }
+      ]
+    },
+    {
+      "id": 3757734788,
+      "title": "Raw Denim Rider Jacket",
+      "handle": "raw-denim-rider-jacket",
+      "published_at": "2020-06-05T10:47:42-07:00",
+      "vendor": "None",
+      "product_type": "Outerwear",
+      "tags": [
+        "24_BFCM_priced",
+        "ARCHIVE",
+        "chino-variant-oos",
+        "no_criteo"
+      ],
+      "options": [
+        {
+          "name": "Size",
+          "position": 1,
+          "values": [
+            "L",
+            "XL",
+            "XXL"
+          ]
+        }
+      ],
+      "images": [
+        {
+          "src": "https://cdn.shopify.com/s/files/1/0070/1922/products/JACKET_1_729072b0-8ad7-47d0-95e9-58238649159e.jpg?v=1762198079"
+        }
+      ],
+      "variants": [
+        {
+          "id": 11421708548,
+          "title": "L",
+          "option1": "L",
+          "sku": "1509AHCRDRJL",
+          "available": false,
+          "price": "178.00"
+        },
+        {
+          "id": 11421708676,
+          "title": "XL",
+          "option1": "XL",
+          "sku": "1509AHCRDRJXL",
+          "available": false,
+          "price": "178.00"
+        },
+        {
+          "id": 11432082948,
+          "title": "XXL",
+          "option1": "XXL",
+          "sku": "1509AHCRDRJXL",
+          "available": false,
+          "price": "178.00"
+        }
+      ]
+    },
+    {
+      "id": 4922350980,
+      "title": "Army Sneaker in Natural",
+      "handle": "army-sneaker-in-natural",
+      "published_at": "2020-06-05T10:47:05-07:00",
+      "vendor": "None",
+      "product_type": "Footwear",
+      "tags": [
+        "24_BFCM_priced",
+        "ARCHIVE",
+        "chino-variant-oos",
+        "no_criteo"
+      ],
+      "options": [
+        {
+          "name": "Size",
+          "position": 1,
+          "values": [
+            "7",
+            "8",
+            "8.5"
+          ]
+        }
+      ],
+      "images": [
+        {
+          "src": "https://cdn.shopify.com/s/files/1/0070/1922/products/Natural_-_Side.jpg?v=1762198195"
+        }
+      ],
+      "variants": [
+        {
+          "id": 18951955012,
+          "title": "7",
+          "option1": "7",
+          "sku": "1605ASN7",
+          "available": false,
+          "price": "88.00"
+        },
+        {
+          "id": 18951955140,
+          "title": "8",
+          "option1": "8",
+          "sku": "1605ASN8",
+          "available": false,
+          "price": "88.00"
+        },
+        {
+          "id": 18951955204,
+          "title": "8.5",
+          "option1": "8.5",
+          "sku": "1605ASN85",
+          "available": false,
+          "price": "88.00"
+        }
+      ]
+    }
+  ]
+}
