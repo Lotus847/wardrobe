@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import type { Job } from '../types.js';
 import { JobType, JobStatus } from '../ztypes.js';
 import { withRolledBackClient } from './helpers/container.js';
-import { enqueueJob, claimNextJob } from '../queue.js';
+import { enqueueJob, claimNextJob, markJobDone, markJobFailed } from '../queue.js';
 
 describe('Job row type', () => {
   it('parses a job row literal matching the jobs columns verbatim', () => {
@@ -87,6 +87,55 @@ describe('claimNextJob (real Postgres)', () => {
     await withRolledBackClient(async (c) => {
       const job = await claimNextJob(c, 'worker-A');
       expect(job).toBeNull();
+    });
+  });
+});
+
+describe('markJobDone / markJobFailed (real Postgres)', () => {
+  it('markJobDone flips running → done and stamps finished_at', async () => {
+    await withRolledBackClient(async (c) => {
+      const { rows } = await c.query("INSERT INTO jobs (type, status, locked_by) VALUES ('stock_verify','running','w') RETURNING id");
+      await markJobDone(c, rows[0].id);
+      const r = await c.query('SELECT status, finished_at FROM jobs WHERE id=$1', [rows[0].id]);
+      expect(r.rows[0].status).toBe('done');
+      expect(r.rows[0].finished_at).toBeInstanceOf(Date);
+    });
+  });
+
+  it('markJobFailed below max re-queues with exponential backoff and clears locked_by', async () => {
+    await withRolledBackClient(async (c) => {
+      const { rows } = await c.query("INSERT INTO jobs (type, status, attempts, max_attempts, locked_by) VALUES ('stock_verify','running',2,5,'w') RETURNING id");
+      await markJobFailed(c, rows[0].id, 'boom');
+      const r = await c.query("SELECT status, attempts, last_error, locked_by, finished_at, EXTRACT(EPOCH FROM (run_after - now()))::int AS delay_s FROM jobs WHERE id=$1", [rows[0].id]);
+      expect(r.rows[0].status).toBe('queued');
+      expect(r.rows[0].attempts).toBe(3);
+      expect(r.rows[0].last_error).toBe('boom');
+      expect(r.rows[0].locked_by).toBeNull();
+      expect(r.rows[0].finished_at).toBeNull();
+      // 2^3 = 8 minutes ≈ 480s (allow scheduling slack)
+      expect(r.rows[0].delay_s).toBeGreaterThan(470);
+      expect(r.rows[0].delay_s).toBeLessThan(490);
+    });
+  });
+
+  it('markJobFailed at the last attempt is terminal (failed, no requeue)', async () => {
+    await withRolledBackClient(async (c) => {
+      const { rows } = await c.query("INSERT INTO jobs (type, status, attempts, max_attempts, locked_by) VALUES ('stock_verify','running',4,5,'w') RETURNING id");
+      await markJobFailed(c, rows[0].id, 'final');
+      const r = await c.query('SELECT status, attempts, finished_at FROM jobs WHERE id=$1', [rows[0].id]);
+      expect(r.rows[0].status).toBe('failed');
+      expect(r.rows[0].attempts).toBe(5);
+      expect(r.rows[0].finished_at).toBeInstanceOf(Date);
+    });
+  });
+
+  it('markJobFailed with terminal:true fails immediately and consumes no further retries (refusal path)', async () => {
+    await withRolledBackClient(async (c) => {
+      const { rows } = await c.query("INSERT INTO jobs (type, status, attempts, max_attempts, locked_by) VALUES ('vision_catalog','running',0,5,'w') RETURNING id");
+      await markJobFailed(c, rows[0].id, 'refused', { terminal: true });
+      const r = await c.query('SELECT status, attempts FROM jobs WHERE id=$1', [rows[0].id]);
+      expect(r.rows[0].status).toBe('failed');
+      expect(r.rows[0].attempts).toBe(5); // forced to max_attempts, never requeued
     });
   });
 });

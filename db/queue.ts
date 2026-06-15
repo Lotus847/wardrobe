@@ -60,3 +60,42 @@ export async function claimNextJob(db: Db, lockedBy: string): Promise<Job | null
   );
   return rows.length ? (rows[0] as Job) : null;
 }
+
+export async function markJobDone(db: Db, id: string): Promise<void> {
+  await db.query("UPDATE jobs SET status='done', finished_at=now() WHERE id=$1", [id]);
+}
+
+/**
+ * Fail a running job. Increments attempts; requeues with 2^attempts-minute backoff
+ * while attempts < max_attempts; otherwise terminal failed (no requeue).
+ * terminal:true forces attempts=max_attempts (vision refusal — fail without further retries).
+ */
+export async function markJobFailed(
+  db: Db,
+  id: string,
+  lastError: string,
+  opts: { terminal?: boolean } = {},
+): Promise<void> {
+  await db.query(
+    `UPDATE jobs
+       SET attempts = CASE WHEN $3 THEN max_attempts ELSE attempts + 1 END,
+           last_error = $2,
+           -- Cast the CASE result to the job_status enum: a CASE over text
+           -- literals resolves to text, and Postgres will not implicitly coerce
+           -- text -> enum on assignment (unlike a bare 'done' literal).
+           status = (CASE
+             WHEN $3 OR attempts + 1 >= max_attempts THEN 'failed'
+             ELSE 'queued' END)::job_status,
+           run_after = CASE
+             WHEN $3 OR attempts + 1 >= max_attempts THEN run_after
+             ELSE now() + ((2 ^ (attempts + 1)) || ' minutes')::interval END,
+           locked_by = CASE
+             WHEN $3 OR attempts + 1 >= max_attempts THEN locked_by
+             ELSE NULL END,
+           finished_at = CASE
+             WHEN $3 OR attempts + 1 >= max_attempts THEN now()
+             ELSE NULL END
+     WHERE id = $1`,
+    [id, lastError, opts.terminal ?? false],
+  );
+}
