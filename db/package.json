@@ -1,0 +1,21 @@
+{
+  "name": "@wardrobe/db",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "index.ts",
+  "scripts": {
+    "migrate": "tsx scripts/migrate.ts",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "pg": "8.13.x",
+    "zod": "3.24.x"
+  },
+  "devDependencies": {
+    "@types/pg": "8.11.x",
+    "tsx": "4.19.x",
+    "vitest": "2.1.x"
+  }
+}

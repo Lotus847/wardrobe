@@ -1,0 +1,21 @@
+{
+  "name": "@wardrobe/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "tick": "tsx src/index.ts",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@wardrobe/core": "workspace:^",
+    "@wardrobe/db": "workspace:^",
+    "pg": "8.13.x"
+  },
+  "devDependencies": {
+    "tsx": "4.19.x",
+    "vitest": "2.1.x"
+  }
+}
