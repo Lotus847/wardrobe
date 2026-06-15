@@ -8,11 +8,12 @@ node_modules/
 out/
 build/
 dist/
+*.tsbuildinfo
 
 # env / secrets (never commit — frontend AND local worker)
 .env
 .env.*
-!.env.example
+!*.example
 
 # vercel
 .vercel
