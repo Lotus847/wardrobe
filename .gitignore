@@ -26,6 +26,16 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
+# local dev data (persistent embedded postgres cluster + uploaded/scraped images)
+# Ignore the whole /data tree (cluster pgdata + image bytes) EXCEPT the
+# uploads/.gitkeep so the uploads dir exists in a fresh checkout. The dir-level
+# negations are required: git will not descend into an excluded directory to
+# apply a deeper file negation, so /data/uploads/ must be re-included first.
+/data/*
+!/data/uploads/
+/data/uploads/*
+!/data/uploads/.gitkeep
+
 # os / editor
 .DS_Store
 Thumbs.db
