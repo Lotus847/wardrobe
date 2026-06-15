@@ -1,0 +1,18 @@
+{
+  "name": "wardrobe",
+  "version": "0.0.0",
+  "private": true,
+  "packageManager": "pnpm@9.15.4",
+  "engines": { "node": ">=22.18 <23" },
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "migrate": "tsx db/scripts/migrate.ts",
+    "test": "vitest run",
+    "pretest": "node scripts/assert-test-env.mjs"
+  }
+}
