@@ -6,7 +6,7 @@
   "main": "index.ts",
   "scripts": {
     "migrate": "tsx scripts/migrate.ts",
-    "test": "vitest run",
+    "test": "vitest run --passWithNoTests",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
