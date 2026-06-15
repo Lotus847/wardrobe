@@ -73,6 +73,29 @@ describe('scoreCohesionStage1 — scoring', () => {
     expect(analogous.cohesionScore).toBeGreaterThan(clashing.cohesionScore);
   });
 
+  it('non-neutral pairScore falloff: close hues outscore far hues with neutralReward held equal', () => {
+    // Both palettes contain TWO genuinely NON-neutral items (s≈0.92, v≈0.88, so
+    // s>0.65 and v>0.55 → isNeutral=false for all four). neutralReward is therefore
+    // 0 in BOTH palettes, so the ONLY signal is the non-neutral pairScore hue-distance
+    // falloff inside pairScore — the path C8 left untested.
+    //   A: #E11212 (red, h≈0°) + #E16A12 (orange, h≈25.5°)  → hueDist≈25.5° (analogous)
+    //   B: #E11212 (red, h≈0°) + #12C9E1 (cyan,   h≈187°)   → hueDist≈173°  (clashing)
+    // Real scorer: A=0.45 > B=0.40. If pairScore were hue-insensitive (flat constant),
+    // both would tie (e.g. 0.25 == 0.25) and this strict `>` assertion would fail —
+    // proving the test exercises the falloff, not just the neutral fraction.
+    const close = scoreCohesionStage1(input([
+      item({ dominant_color_hex: '#E11212' }), // saturated red (non-neutral)
+      item({ dominant_color_hex: '#E16A12' }), // saturated orange (non-neutral, close hue)
+    ]));
+    const far = scoreCohesionStage1(input([
+      item({ dominant_color_hex: '#E11212' }), // saturated red (non-neutral)
+      item({ dominant_color_hex: '#12C9E1' }), // saturated cyan (non-neutral, far hue)
+    ]));
+    expect(close.passedGates).toBe(true);
+    expect(far.passedGates).toBe(true);
+    expect(close.cohesionScore).toBeGreaterThan(far.cohesionScore);
+  });
+
   it('is deterministic — same input yields the same score twice', () => {
     const inp = input([
       item({ dominant_color_hex: '#1B2A4A' }),
