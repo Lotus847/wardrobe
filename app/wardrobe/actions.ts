@@ -2,28 +2,18 @@
 
 // Wardrobe Server Actions.
 //
-// `confirmAttribute` is the minimal end-to-end placeholder for the chip UI: it
-// promotes an item_attributes row to a user-confirmed value (source='user_edited',
-// needs_confirmation=FALSE) and busts the 'wardrobe' cache tag so the chip stops
-// asking. Part 5 EXTENDS this (validation, mirroring high-confidence values into
-// items.*, audit). The signature is stable so the chip wiring built now survives.
-import { revalidateTag } from 'next/cache';
-import { getPool } from '@/lib/db';
-import { TAGS } from '@/lib/queries';
+// Part 5 moved the real confirmAttribute implementation to lib/actions/attributes.ts
+// (it now mirrors the settled value into items.* and runs in a transaction). A
+// "use server" file may only EXPORT async function declarations (no re-export
+// statements), so this is a thin async delegator that keeps the existing chip
+// wiring (components/attribute-chip.tsx imports `confirmAttribute` from
+// '@/app/wardrobe/actions') working unchanged.
+import { confirmAttribute as confirmAttributeImpl } from '@/lib/actions/attributes';
 
 export async function confirmAttribute(
   itemId: string,
   attrName: string,
+  value?: string | null,
 ): Promise<{ ok: true }> {
-  const pool = getPool();
-  await pool.query(
-    `UPDATE item_attributes
-       SET source = 'user_edited',
-           needs_confirmation = FALSE,
-           updated_at = now()
-     WHERE item_id = $1 AND attr_name = $2`,
-    [itemId, attrName],
-  );
-  revalidateTag(TAGS.wardrobe);
-  return { ok: true };
+  return confirmAttributeImpl(itemId, attrName, value);
 }
