@@ -60,8 +60,7 @@ export function hueDistanceDeg(a: number, b: number): number {
  */
 export function isNeutral(hsv: Hsv): boolean {
   const { s, v } = hsv;
-  if (s <= 0.18) return true;              // greys, whites, blacks (any value)
-  if (s <= 0.40) return true;              // desaturated tones (e.g. tan/khaki)
+  if (s <= 0.40) return true;              // greys/whites/blacks + desaturated tones (e.g. tan/khaki), any value
   if (s <= 0.65 && v <= 0.55) return true; // muted dark earth/jewel tones (e.g. navy, olive)
   return false;
 }

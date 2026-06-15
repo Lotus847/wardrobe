@@ -20,8 +20,11 @@ export function climateGate(items: CohesionItem[], targetClimate: ClimateZone): 
 const FORMALITY_MAX_SPREAD = 2;
 
 /**
- * HARD formality gate (spec §4). Among items with a non-null formality_rank (valid 1..5),
+ * HARD formality gate. Among items with a non-null formality_rank (valid 1..5),
  * the spread (max-min) must be <= 2. NULL ranks are admitted and excluded. Out-of-range fails.
+ *
+ * Phase-0 spread heuristic; full §827 activity bands
+ * (gym 1-2 / hangout 2-4 / nice_dinner 4-5) + targetActivity deferred to Phase 2.
  */
 export function formalityGate(items: CohesionItem[]): GateResult {
   const ranks = items
