@@ -1,8 +1,15 @@
+import { fileURLToPath } from 'node:url';
 import { defineWorkspace } from 'vitest/config';
 
 export default defineWorkspace([
   {
     // root-level offline + scaffold smoke tests (no DB, no Docker)
+    resolve: {
+      // mirror tsconfig "@/*": ["./*"] so root-suite tests can import app code
+      alias: {
+        '@': fileURLToPath(new URL('.', import.meta.url)),
+      },
+    },
     test: {
       name: 'root',
       environment: 'node',
