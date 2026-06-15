@@ -183,3 +183,12 @@ describe('heartbeat (real Postgres)', () => {
     });
   });
 });
+
+import * as queue from '../queue.js';
+describe('queue barrel surface', () => {
+  it('exports every canonical primitive', () => {
+    for (const name of ['enqueueJob','claimNextJob','reapStaleJobs','heartbeat','markJobDone','markJobFailed']) {
+      expect(typeof (queue as Record<string, unknown>)[name]).toBe('function');
+    }
+  });
+});
