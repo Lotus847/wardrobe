@@ -29,3 +29,22 @@ export {
   MIN_COHESION,
   DEFAULT_BEAM_K,
 } from './outfit/builder.js';
+
+// Discovery gates + comparative heuristic (Part 7 / D2). No LLM — deterministic.
+export type {
+  DiscoveryProduct,
+  DiscoveryPrefs,
+  PriceClimateGateResult,
+  QuotaContext,
+  ComparativeContext,
+  ComparativeResult,
+} from './discovery/filter.js';
+export {
+  priceClimateGate,
+  surfaceable,
+  applyPremiumQuota,
+  comparativeNote,
+  PREMIUM_PER_STANDARD,
+  PREMIUM_BUDGET_FLOOR_CENTS,
+  COMPAT_FLAG_THRESHOLD,
+} from './discovery/filter.js';
