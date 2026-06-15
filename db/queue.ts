@@ -39,3 +39,24 @@ export async function enqueueJob(
   );
   return rows.length ? { id: rows[0]!.id } : null;
 }
+
+/**
+ * Atomically claim the next due job. Uses FOR UPDATE SKIP LOCKED so two concurrent
+ * claimers never select the same row. Flips queued → running, stamps locked_by/started_at.
+ */
+export async function claimNextJob(db: Db, lockedBy: string): Promise<Job | null> {
+  const { rows } = await db.query(
+    `UPDATE jobs
+       SET status = 'running', locked_by = $1, started_at = now()
+     WHERE id = (
+       SELECT id FROM jobs
+        WHERE status = 'queued' AND run_after <= now()
+        ORDER BY priority DESC, created_at ASC
+        FOR UPDATE SKIP LOCKED
+        LIMIT 1
+     )
+     RETURNING *`,
+    [lockedBy],
+  );
+  return rows.length ? (rows[0] as Job) : null;
+}

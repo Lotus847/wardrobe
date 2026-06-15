@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import type { Job } from '../types.js';
 import { JobType, JobStatus } from '../ztypes.js';
 import { withRolledBackClient } from './helpers/container.js';
-import { enqueueJob } from '../queue.js';
+import { enqueueJob, claimNextJob } from '../queue.js';
 
 describe('Job row type', () => {
   it('parses a job row literal matching the jobs columns verbatim', () => {
@@ -56,6 +56,37 @@ describe('enqueueJob (real Postgres)', () => {
       const b = await enqueueJob(c, 'discovery_run', {});
       expect(a).not.toBeNull();
       expect(b).not.toBeNull();
+    });
+  });
+});
+
+describe('claimNextJob (real Postgres)', () => {
+  it('claims highest priority first, then oldest created_at', async () => {
+    await withRolledBackClient(async (c) => {
+      await c.query("INSERT INTO jobs (type, priority, created_at) VALUES ('stock_verify', 0, now() - interval '2 min')");
+      await c.query("INSERT INTO jobs (type, priority, created_at) VALUES ('discovery_run', 5, now() - interval '1 min')");
+      await c.query("INSERT INTO jobs (type, priority, created_at) VALUES ('vision_catalog', 5, now() - interval '5 min')");
+      const job = await claimNextJob(c, 'worker-A');
+      // priority 5 ties broken by oldest created_at → the vision_catalog row
+      expect(job?.type).toBe('vision_catalog');
+      expect(job?.status).toBe('running');
+      expect(job?.locked_by).toBe('worker-A');
+      expect(job?.started_at).toBeInstanceOf(Date);
+    });
+  });
+
+  it('ignores jobs whose run_after is still in the future', async () => {
+    await withRolledBackClient(async (c) => {
+      await c.query("INSERT INTO jobs (type, run_after) VALUES ('discovery_run', now() + interval '10 min')");
+      const job = await claimNextJob(c, 'worker-A');
+      expect(job).toBeNull();
+    });
+  });
+
+  it('returns null when the queue is empty', async () => {
+    await withRolledBackClient(async (c) => {
+      const job = await claimNextJob(c, 'worker-A');
+      expect(job).toBeNull();
     });
   });
 });
