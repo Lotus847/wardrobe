@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { climateGate, formalityGate } from './gates.js';
+import { climateGate, formalityGate, fitGate } from './gates.js';
 import type { CohesionItem } from './types.js';
 import type { ClimateZone, ItemCategory } from '@wardrobe/db/ztypes';
 
@@ -78,5 +78,38 @@ describe('formalityGate', () => {
   it('REJECTS an out-of-range rank (0)', () => {
     const r = formalityGate([item({ formality_rank: 0 })]);
     expect(r.passed).toBe(false);
+  });
+});
+
+describe('fitGate', () => {
+  it('passes an all fitted-within-reason set', () => {
+    const r = fitGate([item({ fit: 'fitted-within-reason' }), item({ fit: 'tapered' })]);
+    expect(r.passed).toBe(true);
+    expect(r.failures).toEqual([]);
+  });
+  it('tolerates exactly ONE relaxed/boxy piece', () => {
+    const r = fitGate([item({ fit: 'fitted-within-reason' }), item({ fit: 'relaxed' })]);
+    expect(r.passed).toBe(true);
+  });
+  it('REJECTS a set with TWO+ boxy/oversized pieces', () => {
+    const r = fitGate([item({ fit: 'boxy' }), item({ fit: 'oversized' })]);
+    expect(r.passed).toBe(false);
+    expect(r.failures).toContain('fit');
+  });
+  it('REJECTS one boxy + one relaxed (two avoid/relaxed pieces)', () => {
+    const r = fitGate([item({ fit: 'boxy' }), item({ fit: 'relaxed' }), item({ fit: 'tapered' })]);
+    expect(r.passed).toBe(false);
+  });
+  it('matches boxy keyword as a substring, case-insensitively', () => {
+    const r = fitGate([item({ fit: 'Boxy-Cut' }), item({ fit: 'BAGGY fit' })]);
+    expect(r.passed).toBe(false);
+  });
+  it('admits NULL fit (not counted as a violation)', () => {
+    const r = fitGate([item({ fit: null }), item({ fit: null }), item({ fit: 'tapered' })]);
+    expect(r.passed).toBe(true);
+  });
+  it('a single boxy piece alone passes (within the 1-piece tolerance)', () => {
+    const r = fitGate([item({ fit: 'boxy' }), item({ fit: 'tapered' })]);
+    expect(r.passed).toBe(true);
   });
 });

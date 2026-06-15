@@ -36,3 +36,22 @@ export function formalityGate(items: CohesionItem[]): GateResult {
     ? { passed: true, failures: [] }
     : { passed: false, failures: ['formality'] };
 }
+
+const AVOID_FITS = ['boxy', 'oversized', 'baggy', 'relaxed'];
+const MAX_RELAXED_PIECES = 1;
+
+/**
+ * HARD fit gate (spec §827, build-calibrated). Tolerates at most ONE relaxed/boxy/
+ * oversized/baggy piece; two or more fail. NULL fit is admitted. Substring + case-insensitive.
+ */
+export function fitGate(items: CohesionItem[]): GateResult {
+  let avoidCount = 0;
+  for (const it of items) {
+    if (!it.fit) continue;
+    const f = it.fit.toLowerCase();
+    if (AVOID_FITS.some((kw) => f.includes(kw))) avoidCount++;
+  }
+  return avoidCount <= MAX_RELAXED_PIECES
+    ? { passed: true, failures: [] }
+    : { passed: false, failures: ['fit'] };
+}
