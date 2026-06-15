@@ -15,7 +15,7 @@
 // The HARD gates (climate/formality/fit) are reused from @wardrobe/core (cohesion/
 // gates), and the cohesion score reuses scoreCohesionStage1 — there is NO second
 // cohesion entry point.
-import type { ClimateZone, ItemCategory, ActivityContext, OutfitSlot } from '@wardrobe/db/ztypes';
+import type { ClimateZone, ItemCategory, ActivityContext, OutfitSlot } from '@wardrobe/db/ztypes.js';
 import type { CohesionItem } from '../cohesion/types.js';
 import { hexToHsv, isNeutral } from '../cohesion/color.js';
 import { climateGate, formalityGate, fitGate } from '../cohesion/gates.js';

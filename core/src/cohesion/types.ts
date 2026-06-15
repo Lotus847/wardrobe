@@ -1,4 +1,4 @@
-import type { ClimateZone, ItemCategory } from '@wardrobe/db/ztypes';
+import type { ClimateZone, ItemCategory } from '@wardrobe/db/ztypes.js';
 
 /** One garment as a palette member. Fields mirror items.* columns (snake_case verbatim). */
 export interface CohesionItem {

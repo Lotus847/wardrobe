@@ -30,7 +30,61 @@ interface ShopifyVariant {
 interface ShopifyProduct {
   handle?: string;
   title?: string;
+  product_type?: string;
+  images?: Array<{ src?: string }>;
   variants?: ShopifyVariant[];
+}
+
+/** One parsed candidate from the collection feed (discovery enumerates these). */
+export interface ShopifyCandidate {
+  facts: ProductFacts;
+  sizes: SizeVerdict[];
+  product_type: string;
+  image_url?: string;
+}
+
+/**
+ * Parse a Shopify collection feed body into per-product candidates (the local
+ * discovery candidate source, since there is no LLM/SerpApi exists-gate). Returns
+ * [] on any parse failure (fail-soft). Reuses the same option1=size / available
+ * mapping + decimal-price → cents conversion as `verify`.
+ */
+export function listShopifyCandidates(feedBody: string): ShopifyCandidate[] {
+  let parsed: { products?: ShopifyProduct[] };
+  try {
+    parsed = JSON.parse(feedBody) as { products?: ShopifyProduct[] };
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(parsed.products)) return [];
+
+  const out: ShopifyCandidate[] = [];
+  for (const product of parsed.products) {
+    if (!product.handle || !Array.isArray(product.variants)) continue;
+    const sizes: SizeVerdict[] = [];
+    let priceCents: number | undefined;
+    for (const v of product.variants) {
+      if (priceCents == null) priceCents = toCents(v.price);
+      const verdict: SizeVerdict = {
+        size: v.option1 ?? v.title ?? '',
+        stock: v.available === true ? 'in_stock' : 'sold_out',
+      };
+      if (v.id != null) verdict.variant_id = String(v.id);
+      sizes.push(verdict);
+    }
+    out.push({
+      facts: {
+        title: product.title,
+        price_cents: priceCents,
+        currency: 'USD',
+        product_handle: product.handle,
+      },
+      sizes,
+      product_type: product.product_type ?? '',
+      image_url: product.images?.[0]?.src,
+    });
+  }
+  return out;
 }
 
 /** A clean fail-soft `unknown` result (no throw). */

@@ -1,5 +1,5 @@
 import type { CohesionItem } from './types.js';
-import type { ClimateZone } from '@wardrobe/db/ztypes';
+import type { ClimateZone } from '@wardrobe/db/ztypes.js';
 
 export interface GateResult {
   passed: boolean;

@@ -9,9 +9,24 @@ import { runTick } from '../src/tick.js';
 import { MAX_JOBS_PER_TICK } from '../src/constants.js';
 
 let dir: string;
-beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'wtick-')); process.env.WORKER_DATA_DIR = dir; });
+let priorUnpooled: string | undefined;
+beforeEach(async () => {
+  dir = mkdtempSync(join(tmpdir(), 'wtick-')); process.env.WORKER_DATA_DIR = dir;
+  // The real local handlers (vision/discovery/stock_verify) call getWorkerPool(),
+  // which needs DATABASE_URL_UNPOOLED. Point it at the SAME embedded-pg cluster so
+  // a drained stock_verify job is a clean no-op (no stale recommendations exist),
+  // exercising the drain loop without external network. (Handlers are wired now;
+  // they are no longer noops.)
+  priorUnpooled = process.env.DATABASE_URL_UNPOOLED;
+  const p = await getContainerPool();
+  // pg.Pool exposes its connection string via options; reuse the resolved URL.
+  process.env.DATABASE_URL_UNPOOLED =
+    process.env.TEST_DATABASE_URL ?? (p as unknown as { options: { connectionString?: string } }).options.connectionString;
+});
 afterEach(async () => {
   delete process.env.WORKER_DATA_DIR;
+  if (priorUnpooled === undefined) delete process.env.DATABASE_URL_UNPOOLED;
+  else process.env.DATABASE_URL_UNPOOLED = priorUnpooled;
   rmSync(dir, { recursive: true, force: true });
   // clean queue between tests (not transaction-wrapped because runTick uses its own statements)
   const p = await getContainerPool();
