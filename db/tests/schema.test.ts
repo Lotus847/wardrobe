@@ -62,3 +62,49 @@ describe('canonical schema structure', () => {
     expect(names).toEqual(['idx_brands_discovery_eligible', 'idx_jobs_dedupe', 'idx_jobs_due']);
   });
 });
+
+describe('chk_rec_linkage invariant', () => {
+  it('REJECTS an owned-lineage row in active status (is_recommendation=FALSE, status=active)', async () => {
+    await expect(
+      h.inRolledBackTx(async (client) => {
+        await client.query(
+          `INSERT INTO items (status, category, is_recommendation)
+           VALUES ('active', 'tops', FALSE)`,
+        );
+      }),
+    ).rejects.toThrow(/chk_rec_linkage/);
+  });
+
+  it('ACCEPTS an owned-lineage row in owned status', async () => {
+    const id = await h.inRolledBackTx(async (client) => {
+      const { rows } = await client.query<{ id: string }>(
+        `INSERT INTO items (status, category, is_recommendation)
+         VALUES ('owned', 'tops', FALSE) RETURNING id`,
+      );
+      return rows[0]!.id;
+    });
+    expect(id).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('ACCEPTS a recommendation-lineage row in active status', async () => {
+    const id = await h.inRolledBackTx(async (client) => {
+      const { rows } = await client.query<{ id: string }>(
+        `INSERT INTO items (status, category, is_recommendation)
+         VALUES ('active', 'shoes', TRUE) RETURNING id`,
+      );
+      return rows[0]!.id;
+    });
+    expect(id).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('REJECTS a recommendation-lineage row in owned status', async () => {
+    await expect(
+      h.inRolledBackTx(async (client) => {
+        await client.query(
+          `INSERT INTO items (status, category, is_recommendation)
+           VALUES ('owned', 'tops', TRUE)`,
+        );
+      }),
+    ).rejects.toThrow(/chk_rec_linkage/);
+  });
+});
