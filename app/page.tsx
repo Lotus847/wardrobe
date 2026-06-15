@@ -1,22 +1,12 @@
-import Link from 'next/link';
-import { Card } from '@/components/ui/card';
+// Home → /outfits. The outfits screen IS the home/landing view (Screen 5). The
+// nav already treats `/` and `/outfits` as the same "Home" tab; this redirect
+// keeps a bare `/` visit on the canonical route. Worker liveness is "local,
+// inline" in this fully-local build (no separate worker loop) — surfaced on the
+// outfits page rather than a Phase-0 shell card.
+import { redirect } from 'next/navigation';
 
 export const runtime = 'nodejs';
 
-const SCREENS = ['wardrobe', 'discover', 'cart', 'outfits', 'settings'] as const;
-
 export default function HomePage() {
-  return (
-    <main className="mx-auto max-w-2xl p-6 space-y-6">
-      <h1 className="text-2xl font-semibold">Wardrobe</h1>
-      <Card className="p-4 text-sm text-muted-foreground">
-        Worker last seen: <span data-testid="worker-last-seen">never (Phase 0 shell)</span>
-      </Card>
-      <nav className="flex flex-col gap-2">
-        {SCREENS.map((s) => (
-          <Link key={s} href={`/${s}`} className="underline capitalize">{s}</Link>
-        ))}
-      </nav>
-    </main>
-  );
+  redirect('/outfits');
 }

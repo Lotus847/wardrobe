@@ -104,6 +104,41 @@ export interface Budget {
   potential_cents: number;
 }
 
+export type OutfitSlot =
+  | 'top'
+  | 'bottom'
+  | 'outerwear'
+  | 'shoes'
+  | 'hat'
+  | 'accessory';
+
+export type ActivityContext = 'gym' | 'hangout' | 'nice_dinner';
+export type OutfitDecision = 'accepted' | 'rejected' | 'pending';
+
+/** One item as it appears inside an outfit's slot stack. Deliberately NO price. */
+export interface OutfitSlotItem {
+  slot: OutfitSlot;
+  item_id: string;
+  category: ItemCategory;
+  dominant_color_hex: string | null;
+  secondary_color_hex: string | null;
+  style: string | null;
+  fit: string | null;
+  primary_image_url: string | null;
+}
+
+/** A persisted outfit + its head-to-toe slot stack (outfits screen read shape). */
+export interface OutfitView {
+  id: string;
+  activity: ActivityContext;
+  climate_zone: 'chicago_cold' | 'miami_warm' | 'all_climate';
+  cohesion_score: number | null;
+  llm_judge_notes: string | null;
+  decision: OutfitDecision;
+  suggested_for_date: string | null;
+  items: OutfitSlotItem[];
+}
+
 // ----------------------------------------------------------------------------
 // Wardrobe reads (W1) — REAL.
 // ----------------------------------------------------------------------------
@@ -318,12 +353,72 @@ export const getPurchasesPending = unstable_cache(
   { tags: [TAGS.purchases] },
 );
 
+/**
+ * The persisted outfit batch for (suggested_for_date, climate_zone), each with its
+ * head-to-toe slot stack. Selects NO price column (outfits are owned/active items).
+ * Ordered by cohesion_score desc; archived items are excluded so a mid-pending
+ * archive drops the outfit from "today".
+ */
 export const getOutfitsForClimate = (
   date: string,
   zone: 'chicago_cold' | 'miami_warm' | 'all_climate',
 ) =>
   unstable_cache(
-    async (): Promise<unknown[]> => [],
+    async (): Promise<OutfitView[]> => {
+      const pool = getPool();
+      const { rows } = await pool.query(
+        `SELECT
+           o.id,
+           o.activity,
+           o.climate_zone,
+           o.cohesion_score,
+           o.llm_judge_notes,
+           o.decision,
+           o.suggested_for_date,
+           COALESCE(
+             (
+               SELECT json_agg(
+                 json_build_object(
+                   'slot', oi.slot,
+                   'item_id', it.id,
+                   'category', it.category,
+                   'dominant_color_hex', it.dominant_color_hex,
+                   'secondary_color_hex', it.secondary_color_hex,
+                   'style', it.style,
+                   'fit', it.fit,
+                   'primary_image_url', it.primary_image_url
+                 )
+                 ORDER BY
+                   CASE oi.slot
+                     WHEN 'hat' THEN 0
+                     WHEN 'top' THEN 1
+                     WHEN 'outerwear' THEN 2
+                     WHEN 'bottom' THEN 3
+                     WHEN 'shoes' THEN 4
+                     WHEN 'accessory' THEN 5
+                     ELSE 6
+                   END
+               )
+               FROM outfit_items oi
+               JOIN items it ON it.id = oi.item_id
+               WHERE oi.outfit_id = o.id
+                 AND it.status <> 'archived'
+             ),
+             '[]'::json
+           ) AS items
+         FROM outfits o
+         WHERE o.suggested_for_date = $1 AND o.climate_zone = $2
+         ORDER BY o.cohesion_score DESC NULLS LAST, o.activity`,
+        [date, zone],
+      );
+      return (rows as Array<Omit<OutfitView, 'cohesion_score'> & { cohesion_score: string | number | null }>).map(
+        (r) => ({
+          ...r,
+          cohesion_score:
+            r.cohesion_score == null ? null : Number(r.cohesion_score),
+        }),
+      ) as OutfitView[];
+    },
     ['outfits', date, zone],
     { tags: [TAGS.outfits] },
   )();
