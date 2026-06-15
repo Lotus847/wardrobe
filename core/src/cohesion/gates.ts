@@ -16,3 +16,23 @@ export function climateGate(items: CohesionItem[], targetClimate: ClimateZone): 
   );
   return ok ? { passed: true, failures: [] } : { passed: false, failures: ['climate'] };
 }
+
+const FORMALITY_MAX_SPREAD = 2;
+
+/**
+ * HARD formality gate (spec §4). Among items with a non-null formality_rank (valid 1..5),
+ * the spread (max-min) must be <= 2. NULL ranks are admitted and excluded. Out-of-range fails.
+ */
+export function formalityGate(items: CohesionItem[]): GateResult {
+  const ranks = items
+    .map((it) => it.formality_rank)
+    .filter((r): r is number => r !== null && r !== undefined);
+  if (ranks.some((r) => r < 1 || r > 5 || !Number.isInteger(r))) {
+    return { passed: false, failures: ['formality'] };
+  }
+  if (ranks.length === 0) return { passed: true, failures: [] };
+  const spread = Math.max(...ranks) - Math.min(...ranks);
+  return spread <= FORMALITY_MAX_SPREAD
+    ? { passed: true, failures: [] }
+    : { passed: false, failures: ['formality'] };
+}
