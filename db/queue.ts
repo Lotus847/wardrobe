@@ -99,3 +99,19 @@ export async function markJobFailed(
     [id, lastError, opts.terminal ?? false],
   );
 }
+
+/**
+ * Requeue jobs stuck in 'running' past staleMinutes (lease expired). Exactly-once:
+ * the atomic UPDATE flips each matching row to 'queued', so a concurrent reaper
+ * sees nothing left to requeue. Returns the number requeued.
+ */
+export async function reapStaleJobs(db: Db, staleMinutes = STALE_RUNNING_MINUTES): Promise<number> {
+  const { rowCount } = await db.query(
+    `UPDATE jobs
+       SET status='queued', locked_by=NULL, run_after=now()
+     WHERE status='running'
+       AND started_at < now() - ($1 || ' minutes')::interval`,
+    [staleMinutes],
+  );
+  return rowCount ?? 0;
+}

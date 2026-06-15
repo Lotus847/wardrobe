@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import type { Job } from '../types.js';
 import { JobType, JobStatus } from '../ztypes.js';
 import { withRolledBackClient } from './helpers/container.js';
-import { enqueueJob, claimNextJob, markJobDone, markJobFailed } from '../queue.js';
+import { enqueueJob, claimNextJob, markJobDone, markJobFailed, reapStaleJobs } from '../queue.js';
 
 describe('Job row type', () => {
   it('parses a job row literal matching the jobs columns verbatim', () => {
@@ -136,6 +136,35 @@ describe('markJobDone / markJobFailed (real Postgres)', () => {
       const r = await c.query('SELECT status, attempts FROM jobs WHERE id=$1', [rows[0].id]);
       expect(r.rows[0].status).toBe('failed');
       expect(r.rows[0].attempts).toBe(5); // forced to max_attempts, never requeued
+    });
+  });
+});
+
+describe('reapStaleJobs (real Postgres)', () => {
+  it('requeues a running job whose started_at is older than the threshold', async () => {
+    await withRolledBackClient(async (c) => {
+      const { rows } = await c.query("INSERT INTO jobs (type, status, locked_by, started_at) VALUES ('vision_catalog','running','dead-worker', now() - interval '20 min') RETURNING id");
+      const n = await reapStaleJobs(c, 15);
+      expect(n).toBe(1);
+      const r = await c.query('SELECT status, locked_by FROM jobs WHERE id=$1', [rows[0].id]);
+      expect(r.rows[0].status).toBe('queued');
+      expect(r.rows[0].locked_by).toBeNull();
+    });
+  });
+
+  it('leaves a fresh running job alone', async () => {
+    await withRolledBackClient(async (c) => {
+      await c.query("INSERT INTO jobs (type, status, locked_by, started_at) VALUES ('vision_catalog','running','live', now() - interval '2 min')");
+      const n = await reapStaleJobs(c, 15);
+      expect(n).toBe(0);
+    });
+  });
+
+  it('a second reap finds nothing to requeue (exactly once)', async () => {
+    await withRolledBackClient(async (c) => {
+      await c.query("INSERT INTO jobs (type, status, locked_by, started_at) VALUES ('vision_catalog','running','dead', now() - interval '30 min')");
+      expect(await reapStaleJobs(c, 15)).toBe(1);
+      expect(await reapStaleJobs(c, 15)).toBe(0);
     });
   });
 });
