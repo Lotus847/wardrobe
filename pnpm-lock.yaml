@@ -60,6 +60,9 @@ importers:
       autoprefixer:
         specifier: 10.4.x
         version: 10.4.27(postcss@8.4.31)
+      embedded-postgres:
+        specifier: 18.4.0-beta.17
+        version: 18.4.0-beta.17
       postcss:
         specifier: 8.4.x
         version: 8.4.31
