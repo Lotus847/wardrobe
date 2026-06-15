@@ -23,7 +23,7 @@ export default defineWorkspace([
     test: {
       name: 'root',
       environment: 'node',
-      include: ['test/**/*.test.ts'],
+      include: ['test/**/*.test.ts', 'lib/**/*.test.ts'],
       setupFiles: [offlineSetup],
     },
   },
