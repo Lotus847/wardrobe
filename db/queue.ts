@@ -115,3 +115,13 @@ export async function reapStaleJobs(db: Db, staleMinutes = STALE_RUNNING_MINUTES
   );
   return rowCount ?? 0;
 }
+
+/** Upserts the singleton worker-last-seen row the UI ops panel reads. */
+export async function heartbeat(db: Db, lockedBy: string): Promise<void> {
+  await db.query(
+    `INSERT INTO worker_heartbeat (id, locked_by, last_seen_at)
+     VALUES (TRUE, $1, now())
+     ON CONFLICT (id) DO UPDATE SET locked_by = EXCLUDED.locked_by, last_seen_at = EXCLUDED.last_seen_at`,
+    [lockedBy],
+  );
+}

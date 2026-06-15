@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import type { Job } from '../types.js';
 import { JobType, JobStatus } from '../ztypes.js';
 import { withRolledBackClient } from './helpers/container.js';
-import { enqueueJob, claimNextJob, markJobDone, markJobFailed, reapStaleJobs } from '../queue.js';
+import { enqueueJob, claimNextJob, markJobDone, markJobFailed, reapStaleJobs, heartbeat } from '../queue.js';
 
 describe('Job row type', () => {
   it('parses a job row literal matching the jobs columns verbatim', () => {
@@ -165,6 +165,21 @@ describe('reapStaleJobs (real Postgres)', () => {
       await c.query("INSERT INTO jobs (type, status, locked_by, started_at) VALUES ('vision_catalog','running','dead', now() - interval '30 min')");
       expect(await reapStaleJobs(c, 15)).toBe(1);
       expect(await reapStaleJobs(c, 15)).toBe(0);
+    });
+  });
+});
+
+describe('heartbeat (real Postgres)', () => {
+  it('records a worker-last-seen row and updates it on the next beat', async () => {
+    await withRolledBackClient(async (c) => {
+      await heartbeat(c, 'worker-A');
+      const first = await c.query('SELECT locked_by, last_seen_at FROM worker_heartbeat WHERE id=TRUE');
+      expect(first.rows[0].locked_by).toBe('worker-A');
+      expect(first.rows[0].last_seen_at).toBeInstanceOf(Date);
+      await heartbeat(c, 'worker-B');
+      const second = await c.query('SELECT count(*)::int AS n, max(locked_by) AS who FROM worker_heartbeat');
+      expect(second.rows[0].n).toBe(1);        // still a singleton
+      expect(second.rows[0].who).toBe('worker-B');
     });
   });
 });

@@ -24,9 +24,13 @@ afterAll(async () => {
 });
 
 describe('migrate runner', () => {
-  it('applies 0001+0002 on a fresh schema and records both in schema_migrations', async () => {
+  it('applies 0001+0002+0003 on a fresh schema and records all three in schema_migrations', async () => {
     const applied = await runMigrations(pool, { schema: TEST_SCHEMA });
-    expect(applied).toEqual(['0001_canonical_schema.sql', '0002_jobs_queue.sql']);
+    expect(applied).toEqual([
+      '0001_canonical_schema.sql',
+      '0002_jobs_queue.sql',
+      '0003_worker_heartbeat.sql',
+    ]);
 
     const { rows } = await pool.query(
       `SELECT filename FROM ${TEST_SCHEMA}.schema_migrations ORDER BY filename`,
@@ -34,6 +38,7 @@ describe('migrate runner', () => {
     expect(rows.map((r) => r.filename)).toEqual([
       '0001_canonical_schema.sql',
       '0002_jobs_queue.sql',
+      '0003_worker_heartbeat.sql',
     ]);
 
     // The canonical tables really exist in the test schema. (to_regclass renders
@@ -62,7 +67,7 @@ describe('migrate runner', () => {
     const { rows } = await pool.query(
       `SELECT count(*)::int AS n FROM ${TEST_SCHEMA}.schema_migrations`,
     );
-    expect(rows[0].n).toBe(2); // still exactly two
+    expect(rows[0].n).toBe(3); // still exactly three
   });
 
   it('refuses when an applied file checksum drifts', async () => {
@@ -87,7 +92,11 @@ describe('migrate runner', () => {
       const applied = await applyPendingMigrations(client, {
         schema: 'migrate_client_test',
       });
-      expect(applied).toEqual(['0001_canonical_schema.sql', '0002_jobs_queue.sql']);
+      expect(applied).toEqual([
+        '0001_canonical_schema.sql',
+        '0002_jobs_queue.sql',
+        '0003_worker_heartbeat.sql',
+      ]);
       const again = await applyPendingMigrations(client, {
         schema: 'migrate_client_test',
       });
