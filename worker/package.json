@@ -12,7 +12,8 @@
   "dependencies": {
     "@wardrobe/core": "workspace:^",
     "@wardrobe/db": "workspace:^",
-    "pg": "8.13.x"
+    "pg": "8.13.x",
+    "sharp": "0.33.5"
   },
   "devDependencies": {
     "embedded-postgres": "18.4.0-beta.17",
