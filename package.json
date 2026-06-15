@@ -18,10 +18,17 @@
     "pretest": "node scripts/assert-test-env.mjs"
   },
   "dependencies": {
+    "@radix-ui/react-slot": "^1.2.5",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.18.0",
     "next": "15.1.6",
+    "next-themes": "^0.4.6",
     "pg": "8.13.x",
     "react": "19.0.x",
     "react-dom": "19.0.x",
+    "sonner": "^2.0.7",
+    "tailwind-merge": "^3.6.0",
     "zod": "3.24.x"
   },
   "devDependencies": {

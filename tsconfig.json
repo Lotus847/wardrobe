@@ -11,5 +11,5 @@
     "moduleResolution": "bundler"
   },
   "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
-  "exclude": ["node_modules", "worker", "db", "core"]
+  "exclude": ["node_modules", "worker", "db", "core", "vitest.workspace.ts"]
 }
