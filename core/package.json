@@ -9,6 +9,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
+    "@wardrobe/db": "workspace:*",
     "vitest": "2.1.x"
   }
 }

@@ -78,6 +78,9 @@ importers:
 
   core:
     devDependencies:
+      '@wardrobe/db':
+        specifier: workspace:*
+        version: link:../db
       vitest:
         specifier: 2.1.x
         version: 2.1.9(@types/node@22.19.21)

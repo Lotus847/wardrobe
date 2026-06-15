@@ -13,16 +13,17 @@ export function hexToHsv(hex: string): Hsv | null {
   let r: number, g: number, b: number;
   const m6 = HEX6.exec(hex);
   const m3 = HEX3.exec(hex);
-  if (m6) {
+  if (m6?.[1]) {
     const n = m6[1];
     r = parseInt(n.slice(0, 2), 16);
     g = parseInt(n.slice(2, 4), 16);
     b = parseInt(n.slice(4, 6), 16);
-  } else if (m3) {
+  } else if (m3?.[1]) {
     const n = m3[1];
-    r = parseInt(n[0] + n[0], 16);
-    g = parseInt(n[1] + n[1], 16);
-    b = parseInt(n[2] + n[2], 16);
+    const c0 = n[0]!, c1 = n[1]!, c2 = n[2]!;
+    r = parseInt(c0 + c0, 16);
+    g = parseInt(c1 + c1, 16);
+    b = parseInt(c2 + c2, 16);
   } else {
     return null;
   }
