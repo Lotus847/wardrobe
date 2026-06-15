@@ -8,7 +8,11 @@
   },
   "type": "module",
   "scripts": {
-    "dev": "next dev",
+    "dev": "tsx scripts/dev.ts",
+    "dev:next": "next dev",
+    "dev:db": "tsx scripts/dev-db.ts",
+    "seed": "tsx db/scripts/seed.ts",
+    "migrate:local": "tsx db/scripts/migrate.ts",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
