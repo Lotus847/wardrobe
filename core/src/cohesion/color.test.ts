@@ -81,4 +81,28 @@ describe('isNeutral', () => {
   it('bright saturated red is NOT neutral', () => { expect(isNeutral(hsv('#FF0000'))).toBe(false); });
   it('bright teal is NOT neutral', () => { expect(isNeutral(hsv('#00C0C0'))).toBe(false); });
   it('vivid magenta is NOT neutral', () => { expect(isNeutral(hsv('#E020A0'))).toBe(false); });
+
+  // --- boundary contract (documenting the s<=0.40 and the s<=0.65 & v<=0.55 cut lines) ---
+  it('s=0.40 cut line is INCLUSIVE: #FF9999 (s≈0.40, v=1) is neutral', () => {
+    const c = hsv('#FF9999'); // s = 0.4000 exactly
+    expect(c.s).toBeCloseTo(0.40, 4);
+    expect(isNeutral(c)).toBe(true);
+  });
+  it('just above the s=0.40 cut line: #FF9898 (s≈0.404, v=1) is NOT neutral', () => {
+    const c = hsv('#FF9898'); // s = 0.4039
+    expect(c.s).toBeGreaterThan(0.40);
+    expect(isNeutral(c)).toBe(false);
+  });
+  it('s=0.65 & v=0.55 corner is INCLUSIVE: #31318C is neutral (dark-tone branch)', () => {
+    const c = hsv('#31318C'); // s = 0.6500, v = 0.5490
+    expect(c.s).toBeCloseTo(0.65, 4);
+    expect(c.v).toBeLessThanOrEqual(0.55);
+    expect(isNeutral(c)).toBe(true);
+  });
+  it('just past the s=0.65 corner: #30308C (s≈0.657, v=0.55) is NOT neutral', () => {
+    const c = hsv('#30308C'); // s = 0.6571, v = 0.5490
+    expect(c.s).toBeGreaterThan(0.65);
+    expect(c.v).toBeLessThanOrEqual(0.55);
+    expect(isNeutral(c)).toBe(false);
+  });
 });

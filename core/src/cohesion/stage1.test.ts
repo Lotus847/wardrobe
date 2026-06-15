@@ -44,6 +44,29 @@ describe('scoreCohesionStage1 — gates run BEFORE scoring', () => {
     expect(r.passedGates).toBe(false);
     expect(r.gateFailures).toContain('formality');
   });
+
+  it('reports BOTH failing gates when fit AND climate both fail', () => {
+    // Two boxy pieces -> fit gate fails (>1 avoid-fit piece). One of them is tagged
+    // chicago_cold while the target is miami_warm -> climate gate ALSO fails.
+    const r = scoreCohesionStage1(input(
+      [
+        item({ fit: 'boxy', climate_zone: 'chicago_cold' as ClimateZone }),
+        item({ fit: 'oversized' }),
+      ],
+      'miami_warm' as ClimateZone,
+    ));
+    expect(r.passedGates).toBe(false);
+    expect(r.cohesionScore).toBe(0);
+    expect(r.gateFailures).toContain('fit');
+    expect(r.gateFailures).toContain('climate');
+  });
+
+  it('empty items: [] is the degenerate gates-pass, score-0 case', () => {
+    // No items -> every gate vacuously passes, no color signal -> score 0.
+    const r = scoreCohesionStage1(input([]));
+    expect(r.passedGates).toBe(true);
+    expect(r.cohesionScore).toBe(0);
+  });
 });
 
 describe('scoreCohesionStage1 — scoring', () => {
@@ -94,6 +117,49 @@ describe('scoreCohesionStage1 — scoring', () => {
     expect(close.passedGates).toBe(true);
     expect(far.passedGates).toBe(true);
     expect(close.cohesionScore).toBeGreaterThan(far.cohesionScore);
+  });
+
+  it('mixed palette (2 neutral + 2 non-neutral analogous) reflects neutralReward≈0.5', () => {
+    // hsvs: #808080 (grey, neutral), #1B2A4A (navy, neutral) + #E11212 (red h≈0°,
+    // non-neutral) + #E16A12 (orange h≈25.5°, non-neutral). neutralReward = 2/4 = 0.5.
+    // The two non-neutrals are ~25.5° apart -> analogous -> pairScore 0.9 -> hueHarmony 0.9.
+    // raw = 0.5*0.5 + 0.5*0.9 = 0.25 + 0.45 = 0.70.
+    const r = scoreCohesionStage1(input([
+      item({ dominant_color_hex: '#808080' }), // grey (neutral)
+      item({ dominant_color_hex: '#1B2A4A' }), // navy (neutral)
+      item({ dominant_color_hex: '#E11212' }), // saturated red (non-neutral)
+      item({ dominant_color_hex: '#E16A12' }), // saturated orange (non-neutral, analogous)
+    ]));
+    expect(r.passedGates).toBe(true);
+    expect(r.cohesionScore).toBe(0.7);
+  });
+
+  it('true 180° complementary pair scores on the plateau, above a linear-falloff clash', () => {
+    // Both palettes are TWO non-neutral items, so neutralReward = 0 in each and the only
+    // signal is pairScore. This locks the COMPLEMENTARY plateau (the ±20° window around
+    // 180°), distinct from the falloff branch the prior ~173° test actually still hit.
+    //   complementary: #FF0000 (h=0°) + #00FFFF (h=180°)  -> hueDist EXACTLY 180° ->
+    //                  pairScore 0.8 -> raw = 0.5*0 + 0.5*0.8 = 0.40
+    //   linear clash:  #FF0000 (h=0°) + #00FF00 (h=120°)  -> 120° is outside all three
+    //                  windows -> pairScore 1-120/180 = 0.3333 -> raw 0.1667
+    //   analogous:     #E11212 (h≈0°) + #E16A12 (h≈25.5°) -> pairScore 0.9 -> raw 0.45
+    const complementary = scoreCohesionStage1(input([
+      item({ dominant_color_hex: '#FF0000' }), // pure red (non-neutral)
+      item({ dominant_color_hex: '#00FFFF' }), // pure cyan, exactly complementary (non-neutral)
+    ]));
+    const linearClash = scoreCohesionStage1(input([
+      item({ dominant_color_hex: '#FF0000' }), // pure red (non-neutral)
+      item({ dominant_color_hex: '#00FF00' }), // pure green, 120° away (non-neutral, falloff)
+    ]));
+    const analogous = scoreCohesionStage1(input([
+      item({ dominant_color_hex: '#E11212' }), // saturated red (non-neutral)
+      item({ dominant_color_hex: '#E16A12' }), // saturated orange (non-neutral, analogous)
+    ]));
+    // Pin the plateau value and the policy ordering.
+    expect(complementary.cohesionScore).toBe(0.4);
+    expect(complementary.cohesionScore).toBeGreaterThan(linearClash.cohesionScore); // 0.40 > 0.1667
+    // Complementary plateau sits at/above the linear clash, just below the analogous reward.
+    expect(complementary.cohesionScore).toBeLessThan(analogous.cohesionScore); // 0.40 < 0.45
   });
 
   it('is deterministic — same input yields the same score twice', () => {
