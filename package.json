@@ -3,7 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "packageManager": "pnpm@9.15.4",
-  "engines": { "node": ">=22.18 <23" },
+  "engines": {
+    "node": ">=22.18 <23"
+  },
   "type": "module",
   "scripts": {
     "dev": "next dev",
@@ -14,5 +16,24 @@
     "migrate": "tsx db/scripts/migrate.ts",
     "test": "vitest run",
     "pretest": "node scripts/assert-test-env.mjs"
+  },
+  "dependencies": {
+    "next": "15.1.6",
+    "pg": "8.13.x",
+    "react": "19.0.x",
+    "react-dom": "19.0.x",
+    "zod": "3.24.x"
+  },
+  "devDependencies": {
+    "@types/node": "22.x",
+    "@types/pg": "8.11.x",
+    "@types/react": "19.x",
+    "@types/react-dom": "19.x",
+    "autoprefixer": "10.4.x",
+    "postcss": "8.4.x",
+    "tailwindcss": "3.4.x",
+    "tsx": "4.19.x",
+    "typescript": "5.7.x",
+    "vitest": "2.1.x"
   }
 }
