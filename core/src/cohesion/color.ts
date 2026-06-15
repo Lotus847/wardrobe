@@ -47,3 +47,20 @@ export function hueDistanceDeg(a: number, b: number): number {
   const diff = Math.abs(norm(a) - norm(b));
   return Math.min(diff, 360 - diff);
 }
+
+/**
+ * Neutral = low chroma or near-black/near-white, or muted-dark earth tones.
+ * Calibrated so black/white/grey/navy/tan/olive read neutral; vivid colors do not.
+ *
+ * Measured HSV anchors (from hexToHsv):
+ *   neutral:     grey s0.00       tan  s0.34 v0.76   navy s0.64 v0.29   olive s0.56 v0.42
+ *   NOT neutral: red  s1.00 v1.00 teal s1.00 v0.75   magenta s0.86 v0.88
+ * The thresholds below sit in the gaps between those two clusters.
+ */
+export function isNeutral(hsv: Hsv): boolean {
+  const { s, v } = hsv;
+  if (s <= 0.18) return true;              // greys, whites, blacks (any value)
+  if (s <= 0.40) return true;              // desaturated tones (e.g. tan/khaki)
+  if (s <= 0.65 && v <= 0.55) return true; // muted dark earth/jewel tones (e.g. navy, olive)
+  return false;
+}

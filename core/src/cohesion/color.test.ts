@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { hexToHsv, hueDistanceDeg } from './color.js';
+import { hexToHsv, hueDistanceDeg, isNeutral } from './color.js';
 
 describe('hexToHsv', () => {
   it('pure red -> h=0', () => {
@@ -68,4 +68,17 @@ describe('hueDistanceDeg', () => {
   it('normalizes out-of-range inputs (370 == 10)', () => {
     expect(hueDistanceDeg(370, 350)).toBe(20);
   });
+});
+
+describe('isNeutral', () => {
+  const hsv = (hex: string) => hexToHsv(hex)!;
+  it('black is neutral', () => { expect(isNeutral(hsv('#000000'))).toBe(true); });
+  it('white is neutral', () => { expect(isNeutral(hsv('#FFFFFF'))).toBe(true); });
+  it('mid grey is neutral', () => { expect(isNeutral(hsv('#808080'))).toBe(true); });
+  it('navy is neutral (near-black low-V blue)', () => { expect(isNeutral(hsv('#1B2A4A'))).toBe(true); });
+  it('tan/khaki is neutral', () => { expect(isNeutral(hsv('#C2B280'))).toBe(true); });
+  it('olive is neutral (muted dark)', () => { expect(isNeutral(hsv('#556B2F'))).toBe(true); });
+  it('bright saturated red is NOT neutral', () => { expect(isNeutral(hsv('#FF0000'))).toBe(false); });
+  it('bright teal is NOT neutral', () => { expect(isNeutral(hsv('#00C0C0'))).toBe(false); });
+  it('vivid magenta is NOT neutral', () => { expect(isNeutral(hsv('#E020A0'))).toBe(false); });
 });
