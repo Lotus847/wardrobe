@@ -40,3 +40,10 @@ export function hexToHsv(hex: string): Hsv | null {
   const s = max === 0 ? 0 : d / max;
   return { h, s, v: max };
 }
+
+/** Smallest angular distance between two hues, in [0,180]. Handles the 350<->10 wrap. */
+export function hueDistanceDeg(a: number, b: number): number {
+  const norm = (x: number) => ((x % 360) + 360) % 360;
+  const diff = Math.abs(norm(a) - norm(b));
+  return Math.min(diff, 360 - diff);
+}

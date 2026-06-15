@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { hexToHsv } from './color.js';
+import { hexToHsv, hueDistanceDeg } from './color.js';
 
 describe('hexToHsv', () => {
   it('pure red -> h=0', () => {
@@ -41,5 +41,31 @@ describe('hexToHsv', () => {
   });
   it('returns null on empty string', () => {
     expect(hexToHsv('')).toBeNull();
+  });
+});
+
+describe('hueDistanceDeg', () => {
+  it('zero distance for identical hues', () => {
+    expect(hueDistanceDeg(120, 120)).toBe(0);
+  });
+  it('simple non-wrapping distance', () => {
+    expect(hueDistanceDeg(10, 40)).toBe(30);   // analogous
+    expect(hueDistanceDeg(40, 10)).toBe(30);   // symmetric
+  });
+  it('complementary ~180', () => {
+    expect(hueDistanceDeg(0, 180)).toBe(180);
+  });
+  it('WRAPS 350<->10 to 20 (not 340)', () => {
+    expect(hueDistanceDeg(350, 10)).toBe(20);
+    expect(hueDistanceDeg(10, 350)).toBe(20);
+  });
+  it('caps at 180 (never returns >180)', () => {
+    expect(hueDistanceDeg(0, 200)).toBe(160);
+  });
+  it('wraps across the 0/360 seam', () => {
+    expect(hueDistanceDeg(359, 1)).toBe(2);
+  });
+  it('normalizes out-of-range inputs (370 == 10)', () => {
+    expect(hueDistanceDeg(370, 350)).toBe(20);
   });
 });
