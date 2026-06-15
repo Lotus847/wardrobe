@@ -1,0 +1,70 @@
+// App-wide budget gauge (RSC). Shows confirmed spend (Σ budget_ledger) against
+// total_budget_cents as a progress bar, with a faint "potential" overlay for
+// not-yet-spent cart + pending. Owned-wardrobe items have NO price, so this only
+// ever reflects the buy side. Uses pure money math from lib/format.
+import { connection } from 'next/server';
+import { getBudget } from '@/lib/queries';
+import { formatCents } from '@/lib/format';
+
+export async function BudgetHeader() {
+  // Layout-level DB read: run per-request, not at build-time prerender.
+  await connection();
+  const { total_budget_cents, spent_cents, potential_cents } = await getBudget();
+
+  const total = Math.max(total_budget_cents, 1);
+  const spentPct = Math.min(100, (spent_cents / total) * 100);
+  // Potential is layered on top of spent; clamp the combined width to 100%.
+  const potentialPct = Math.min(100 - spentPct, (potential_cents / total) * 100);
+  const remaining = total_budget_cents - spent_cents - potential_cents;
+
+  return (
+    <section
+      aria-label="Budget"
+      className="mx-auto max-w-5xl px-4 py-3"
+    >
+      <div className="flex items-baseline justify-between text-xs text-muted-foreground">
+        <span>
+          <span className="font-medium text-foreground">
+            {formatCents(spent_cents)}
+          </span>{' '}
+          spent
+          {potential_cents > 0 ? (
+            <>
+              {' '}
+              <span className="opacity-70">
+                (+{formatCents(potential_cents)} potential)
+              </span>
+            </>
+          ) : null}
+        </span>
+        <span>
+          of {formatCents(total_budget_cents)} ·{' '}
+          <span className={remaining < 0 ? 'text-destructive' : undefined}>
+            {formatCents(remaining)} left
+          </span>
+        </span>
+      </div>
+      <div
+        className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-muted"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={total_budget_cents}
+        aria-valuenow={spent_cents}
+        aria-label="Spent vs budget"
+      >
+        <div className="flex h-full w-full">
+          <div
+            className="h-full bg-foreground"
+            style={{ width: `${spentPct}%` }}
+          />
+          <div
+            className="h-full bg-foreground/25"
+            style={{ width: `${potentialPct}%` }}
+          />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export default BudgetHeader;
