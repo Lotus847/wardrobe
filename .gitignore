@@ -1,0 +1,39 @@
+# dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# next.js / build
+.next/
+out/
+build/
+dist/
+
+# env / secrets (never commit — frontend AND local worker)
+.env
+.env.*
+!.env.example
+
+# vercel
+.vercel
+
+# logs / runtime
+*.log
+run_log.txt
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# os / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# test / coverage
+coverage/
+.nyc_output/
+
+# local worker scratch / fixtures cache
+worker/.cache/
+tmp/
