@@ -9,6 +9,7 @@ out/
 build/
 dist/
 *.tsbuildinfo
+next-env.d.ts
 
 # env / secrets (never commit — frontend AND local worker)
 .env
