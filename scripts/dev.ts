@@ -101,6 +101,7 @@ async function main(): Promise<void> {
     cwd: REPO_ROOT,
     stdio: 'inherit',
     shell: true,
+    windowsHide: true, // do NOT pop a separate console window on Windows
   });
 
   // (5) tie lifecycles together
