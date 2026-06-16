@@ -33,15 +33,15 @@ export default async function ItemDetailPage({
   ].filter((i): i is { url: string; label: string } => !!i.url);
 
   return (
-    <main className="mx-auto max-w-3xl space-y-6 p-4 sm:p-6">
+    <main className="mx-auto max-w-3xl animate-fade-up space-y-6 p-4 sm:p-6">
       <div className="flex items-center justify-between">
         <Link
           href="/wardrobe"
-          className="text-sm text-muted-foreground hover:text-foreground hover:underline"
+          className="text-sm font-medium text-muted-foreground transition-colors hover:text-primary"
         >
           ← Back to wardrobe
         </Link>
-        <span className="text-xs text-muted-foreground">
+        <span className="text-xs tabular-nums text-muted-foreground">
           {item.wear_count}× worn
         </span>
       </div>
@@ -83,7 +83,7 @@ export default async function ItemDetailPage({
 
         <div className="space-y-4">
           <div>
-            <h1 className="text-2xl font-semibold capitalize">{item.category}</h1>
+            <h1 className="text-3xl font-bold capitalize">{item.category}</h1>
             <p className="text-sm capitalize text-muted-foreground">
               {[item.style, item.fit].filter(Boolean).join(' · ') || '—'}
             </p>
@@ -116,7 +116,7 @@ export default async function ItemDetailPage({
 
           {/* All attributes */}
           <div className="space-y-2">
-            <h2 className="text-sm font-semibold">Attributes</h2>
+            <h2 className="eyebrow">Attributes</h2>
             <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
               <DetailRow label="Category" value={item.category} />
               <DetailRow label="Style" value={item.style} />
@@ -129,7 +129,7 @@ export default async function ItemDetailPage({
 
           {/* Tag-authoritative attributes (brand/size) + confirm chips */}
           <div className="space-y-2">
-            <h2 className="text-sm font-semibold">From the tag</h2>
+            <h2 className="eyebrow">From the tag</h2>
             <div className="flex flex-wrap items-center gap-2">
               {(() => {
                 const tagRows = item.attributes.filter((a) =>
@@ -169,7 +169,7 @@ export default async function ItemDetailPage({
             if (unconfirmed.length === 0) return null;
             return (
               <div className="space-y-2">
-                <h2 className="text-sm font-semibold">Confirm these</h2>
+                <h2 className="eyebrow">Confirm these</h2>
                 <div className="flex flex-wrap gap-2">
                   {unconfirmed.map((a) => (
                     <AttributeChip

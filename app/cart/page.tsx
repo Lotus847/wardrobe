@@ -25,8 +25,8 @@ export const runtime = 'nodejs';
 
 // Tailwind classes per per-size stock verdict.
 const SIZE_CHIP: Record<StockStatus, string> = {
-  in_stock: 'border-emerald-300 text-emerald-700',
-  sold_out: 'border-muted text-muted-foreground line-through',
+  in_stock: 'border-olive/45 text-olive',
+  sold_out: 'border-border text-muted-foreground line-through',
   unknown: 'border-dashed text-muted-foreground',
 };
 
@@ -81,15 +81,13 @@ function CartLine({ item }: { item: CartItem }) {
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             {item.brand_name ? (
-              <p className="truncate text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                {item.brand_name}
-              </p>
+              <p className="eyebrow truncate">{item.brand_name}</p>
             ) : null}
             <p className="truncate font-medium leading-tight">
               {item.title ?? item.category}
             </p>
           </div>
-          <p className="shrink-0 font-semibold tabular-nums">
+          <p className="shrink-0 font-display font-semibold tabular-nums text-primary">
             {formatCents(item.price_cents)}
           </p>
         </div>
@@ -99,12 +97,12 @@ function CartLine({ item }: { item: CartItem }) {
             {item.category}
           </Badge>
           {item.is_premium ? (
-            <Badge className="bg-amber-500 font-normal text-white">Splurge</Badge>
+            <Badge className="font-normal">Splurge</Badge>
           ) : null}
           {item.compatibility_flag ? (
             <Badge
               variant="outline"
-              className="border-amber-300 font-normal text-amber-700"
+              className="border-destructive/40 font-normal text-destructive"
             >
               Limited matches
             </Badge>
@@ -140,18 +138,16 @@ function PendingLine({ item }: { item: PendingPurchase }) {
       </div>
       <div className="min-w-0 flex-1">
         {item.brand_name ? (
-          <p className="truncate text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            {item.brand_name}
-          </p>
+          <p className="eyebrow truncate">{item.brand_name}</p>
         ) : null}
         <p className="truncate font-medium leading-tight">
           {item.title ?? item.category}
         </p>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-xs tabular-nums text-muted-foreground">
           Awaiting confirmation · {formatCents(item.price_cents_at_click)}
         </p>
       </div>
-      <Badge variant="secondary" className="shrink-0 font-normal">
+      <Badge variant="outline" className="shrink-0 border-olive/40 font-normal text-olive">
         Pending
       </Badge>
     </Card>
@@ -168,22 +164,20 @@ export default async function CartPage() {
   ]);
 
   return (
-    <main className="mx-auto max-w-2xl space-y-6 p-4 sm:p-6">
+    <main className="mx-auto max-w-2xl animate-fade-up space-y-6 p-4 sm:p-6">
       <div>
-        <h1 className="text-2xl font-semibold">Cart</h1>
-        <p className="text-sm text-muted-foreground">
+        <h1 className="text-3xl font-bold">Cart</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
           Buy opens the retailer page and moves the item to pending — confirm it on
           the Purchases tab.
         </p>
       </div>
 
       {/* Money summary: potential (cart + pending, counted once) vs confirmed spend. */}
-      <Card className="flex items-baseline justify-between gap-4 p-4">
+      <Card className="flex items-baseline justify-between gap-4 p-5">
         <div>
-          <p className="text-xs uppercase tracking-wide text-muted-foreground">
-            Potential subtotal
-          </p>
-          <p className="text-2xl font-semibold tabular-nums">
+          <p className="eyebrow">Potential subtotal</p>
+          <p className="font-display text-3xl font-semibold tabular-nums text-olive">
             {formatCents(budget.potential_cents)}
           </p>
           <p className="text-xs text-muted-foreground">
@@ -191,10 +185,8 @@ export default async function CartPage() {
           </p>
         </div>
         <div className="text-right">
-          <p className="text-xs uppercase tracking-wide text-muted-foreground">
-            Spent
-          </p>
-          <p className="text-2xl font-semibold tabular-nums">
+          <p className="eyebrow">Spent</p>
+          <p className="font-display text-3xl font-semibold tabular-nums text-primary">
             {formatCents(budget.spent_cents)}
           </p>
           <p className="text-xs text-muted-foreground">
@@ -205,9 +197,7 @@ export default async function CartPage() {
 
       {/* Active cart lane. */}
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold text-muted-foreground">
-          In your cart ({cart.length})
-        </h2>
+        <h2 className="rule-label">In your cart ({cart.length})</h2>
         {cart.length === 0 ? (
           <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
             Nothing in your cart yet.{' '}
@@ -230,10 +220,8 @@ export default async function CartPage() {
         <>
           <Separator />
           <section className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-muted-foreground">
-                Pending purchase ({pending.length})
-              </h2>
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="rule-label">Pending purchase ({pending.length})</h2>
               <Link
                 href="/purchases"
                 className="text-xs font-medium text-muted-foreground underline hover:text-foreground"

@@ -21,7 +21,7 @@ export function OutfitActions({
 
   if (decision === 'accepted') {
     return (
-      <span className="inline-flex items-center gap-1 text-sm font-medium text-emerald-600">
+      <span className="inline-flex items-center gap-1 text-sm font-medium text-olive">
         <Check className="h-4 w-4" aria-hidden /> Worn — logged
       </span>
     );
@@ -58,7 +58,7 @@ export function OutfitActions({
 
   return (
     <div className="flex items-center gap-2">
-      <Button size="sm" onClick={onAccept} disabled={pending}>
+      <Button size="sm" variant="olive" onClick={onAccept} disabled={pending}>
         <Check className="h-4 w-4" aria-hidden /> Wear it
       </Button>
       <Button size="sm" variant="outline" onClick={onReject} disabled={pending}>

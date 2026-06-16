@@ -17,14 +17,45 @@ async function submit(formData: FormData) {
   redirect('/');
 }
 
-export default function UnlockPage() {
+export default async function UnlockPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const { error } = await searchParams;
   return (
-    <main className="mx-auto max-w-sm p-6 space-y-4">
-      <h1 className="text-xl font-semibold">Enter passphrase</h1>
-      <form action={submit} className="space-y-3">
-        <input name="passphrase" type="password" className="w-full border rounded px-3 py-2" />
-        <Button type="submit">Unlock</Button>
-      </form>
+    <main className="flex min-h-screen items-center justify-center p-6">
+      <div className="w-full max-w-sm animate-fade-up space-y-6">
+        <div className="space-y-2 text-center">
+          <p className="font-display text-2xl font-bold uppercase tracking-[0.2em] text-primary">
+            Ward<span className="text-olive">robe</span>
+          </p>
+          <h1 className="text-lg font-semibold text-foreground">Enter passphrase</h1>
+          <p className="text-sm text-muted-foreground">
+            A private, local-only closet. No accounts.
+          </p>
+        </div>
+        <form
+          action={submit}
+          className="space-y-3 rounded-xl border border-border/80 bg-card p-6 shadow-card"
+        >
+          <input
+            name="passphrase"
+            type="password"
+            autoFocus
+            placeholder="Passphrase"
+            className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          />
+          {error ? (
+            <p className="text-sm text-destructive">
+              That passphrase didn’t match. Try again.
+            </p>
+          ) : null}
+          <Button type="submit" className="w-full">
+            Unlock
+          </Button>
+        </form>
+      </div>
     </main>
   );
 }

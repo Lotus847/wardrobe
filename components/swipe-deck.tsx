@@ -48,7 +48,7 @@ function StockChip({
 }) {
   if (status === 'in_stock') {
     return (
-      <Badge variant="secondary" className="font-normal text-emerald-700">
+      <Badge variant="outline" className="border-olive/40 font-normal text-olive">
         In stock
       </Badge>
     );
@@ -89,7 +89,9 @@ function DeckCard({
       onPointerDown={isTop ? onPointerDown : undefined}
       className={cn(
         'absolute inset-0 flex select-none flex-col overflow-hidden',
-        isTop ? 'cursor-grab touch-none active:cursor-grabbing' : 'scale-[0.96]',
+        isTop
+          ? 'cursor-grab touch-none shadow-card-hover active:cursor-grabbing'
+          : 'scale-[0.95] opacity-80',
       )}
       style={{
         transform: `translateX(${drag}px) rotate(${rotation}deg)`,
@@ -114,22 +116,30 @@ function DeckCard({
         )}
 
         {item.is_premium ? (
-          <Badge className="absolute left-2 top-2 gap-1 bg-amber-500 text-white shadow">
+          <Badge className="absolute left-3 top-3 gap-1 bg-primary text-primary-foreground shadow-card">
             <Sparkles className="h-3 w-3" aria-hidden /> Splurge
           </Badge>
         ) : null}
 
-        {/* Drag-intent overlay — green/right = Add, red/left = Pass. */}
+        {/* Drag-intent overlay — olive/right = Add, brick/left = Pass. A bordered
+            stamp reads as an intentional sticker rather than a flat wash. */}
         {intent ? (
           <div
             className={cn(
-              'absolute inset-0 flex items-center justify-center text-2xl font-bold uppercase tracking-wider',
-              intent === 'right'
-                ? 'bg-emerald-500/20 text-emerald-700'
-                : 'bg-rose-500/20 text-rose-700',
+              'absolute inset-0 flex items-center justify-center',
+              intent === 'right' ? 'bg-olive/15' : 'bg-destructive/15',
             )}
           >
-            {intent === 'right' ? 'Add' : 'Pass'}
+            <span
+              className={cn(
+                'rounded-lg border-2 px-5 py-1.5 font-display text-2xl font-bold uppercase tracking-widest',
+                intent === 'right'
+                  ? 'border-olive text-olive'
+                  : 'border-destructive text-destructive',
+              )}
+            >
+              {intent === 'right' ? 'Add' : 'Pass'}
+            </span>
           </div>
         ) : null}
       </div>
@@ -138,13 +148,11 @@ function DeckCard({
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             {item.brand_name ? (
-              <p className="truncate text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                {item.brand_name}
-              </p>
+              <p className="eyebrow truncate">{item.brand_name}</p>
             ) : null}
             <p className="truncate font-medium leading-tight">{item.title}</p>
           </div>
-          <p className="shrink-0 text-lg font-semibold tabular-nums">
+          <p className="shrink-0 font-display text-lg font-semibold tabular-nums text-primary">
             {formatCents(item.price_cents)}
           </p>
         </div>
@@ -166,7 +174,7 @@ function DeckCard({
         {/* Compatibility heads-up. The flag is the "works with only N you own"
             warning; otherwise we show the positive count when we have one. */}
         {item.compatibility_flag ? (
-          <p className="inline-flex items-center gap-1 text-sm font-medium text-amber-700">
+          <p className="inline-flex items-center gap-1 text-sm font-medium text-destructive">
             <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
             Works with only {item.compatibility_count ?? 0} item
             {item.compatibility_count === 1 ? '' : 's'} you own
@@ -283,8 +291,8 @@ export function SwipeDeck({ items }: { items: DeckItem[] }) {
 
   if (!top) {
     return (
-      <div className="rounded-xl border border-dashed p-12 text-center">
-        <p className="text-sm text-muted-foreground">
+      <div className="rounded-xl border border-dashed border-border p-12 text-center">
+        <p className="text-sm font-medium text-foreground">
           You&rsquo;re all caught up — no more candidates in the deck.
         </p>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -320,29 +328,30 @@ export function SwipeDeck({ items }: { items: DeckItem[] }) {
         />
       </div>
 
-      <div className="flex items-center justify-center gap-4">
+      <div className="flex items-center justify-center gap-5">
         <Button
           type="button"
           variant="outline"
           size="lg"
-          className="h-14 w-14 rounded-full p-0"
+          className="h-14 w-14 p-0 [&_svg]:size-6 hover:border-destructive/50 hover:text-destructive"
           onClick={() => commit('left')}
           aria-label="Pass"
         >
-          <X className="h-6 w-6" aria-hidden />
+          <X aria-hidden />
         </Button>
         <Button
           type="button"
+          variant="olive"
           size="lg"
-          className="h-14 w-14 rounded-full bg-emerald-600 p-0 hover:bg-emerald-600/90"
+          className="h-16 w-16 p-0 [&_svg]:size-7"
           onClick={() => commit('right')}
           aria-label="Add to cart"
         >
-          <Heart className="h-6 w-6" aria-hidden />
+          <Heart aria-hidden />
         </Button>
       </div>
 
-      <p className="text-center text-xs text-muted-foreground">
+      <p className="text-center text-xs uppercase tracking-[0.12em] text-muted-foreground">
         {stack.length} in deck · drag, tap, or use ← / →
       </p>
     </div>

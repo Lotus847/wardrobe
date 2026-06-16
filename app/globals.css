@@ -2,23 +2,105 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+  Wardrobe — neutral-anchored "athletic-preppy" theme.
+
+  Palette (per spec): black / white / grey / navy / olive / tan / cream.
+  Cream paper as the ground, near-black ink for type, collegiate NAVY as the
+  primary anchor, OLIVE as the affirmative/secondary accent, TAN/khaki as the
+  warm tertiary. Everything is expressed as HSL channels so Tailwind's
+  hsl(var(--token)) tokens compose cleanly with /opacity modifiers.
+*/
+
 :root {
-  --background: 0 0% 100%;
-  --foreground: 0 0% 9%;
-  --card: 0 0% 100%;
-  --card-foreground: 0 0% 9%;
-  --primary: 0 0% 9%;
-  --primary-foreground: 0 0% 98%;
-  --secondary: 0 0% 96%;
-  --secondary-foreground: 0 0% 9%;
-  --muted: 0 0% 96%;
-  --muted-foreground: 0 0% 45%;
-  --accent: 0 0% 96%;
-  --accent-foreground: 0 0% 9%;
-  --destructive: 0 84% 60%;
-  --destructive-foreground: 0 0% 98%;
-  --border: 0 0% 90%;
-  --input: 0 0% 90%;
-  --ring: 0 0% 9%;
-  --radius: 0.5rem;
+  /* Ground + ink */
+  --background: 40 30% 97%;        /* warm cream paper */
+  --foreground: 220 18% 12%;       /* near-black ink, faint navy cast */
+  --card: 40 33% 99%;              /* lifted paper */
+  --card-foreground: 220 18% 12%;
+
+  /* Navy — the primary collegiate anchor */
+  --primary: 219 41% 19%;          /* deep navy */
+  --primary-foreground: 40 33% 97%;
+
+  /* Tan / khaki — warm tertiary surface */
+  --secondary: 38 32% 90%;         /* soft tan */
+  --secondary-foreground: 219 35% 22%;
+
+  /* Muted greys (warm) */
+  --muted: 40 18% 92%;
+  --muted-foreground: 35 8% 42%;
+
+  /* Popover / dropdown surfaces (climate Select, etc.) */
+  --popover: 40 33% 99%;
+  --popover-foreground: 220 18% 12%;
+
+  /* Olive — affirmative accent (accept / in-stock / add) */
+  --accent: 79 26% 90%;            /* pale olive wash */
+  --accent-foreground: 82 30% 24%;
+  --olive: 82 34% 30%;             /* olive field */
+  --olive-foreground: 70 40% 96%;
+
+  --destructive: 6 58% 44%;        /* muted brick, not neon red */
+  --destructive-foreground: 40 33% 97%;
+
+  --border: 36 16% 84%;            /* warm hairline */
+  --input: 36 16% 82%;
+  --ring: 219 41% 19%;             /* navy focus ring */
+
+  --radius: 0.625rem;
+
+  /* Typography — wired by next/font in layout.tsx */
+  --font-display: 'Bricolage', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Hanken', ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-family: var(--font-sans);
+    /* Subtle layered paper: two faint radial washes (olive + navy) over cream,
+       so the ground reads as atmosphere rather than a flat fill. */
+    background-image:
+      radial-gradient(
+        62rem 62rem at 88% -8%,
+        hsl(var(--olive) / 0.06),
+        transparent 60%
+      ),
+      radial-gradient(
+        58rem 58rem at -6% 4%,
+        hsl(var(--primary) / 0.05),
+        transparent 55%
+      );
+    background-attachment: fixed;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.011em;
+  }
+
+  /* Eyebrow / section-label convention used across screens. */
+  .eyebrow {
+    @apply text-[0.6875rem] font-semibold uppercase tracking-[0.16em] text-muted-foreground;
+  }
+}
+
+@layer components {
+  /* Hairline-ruled section heading used on grouped lists (wardrobe / outfits). */
+  .rule-label {
+    @apply flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground;
+  }
+  .rule-label::after {
+    content: '';
+    @apply h-px flex-1 bg-border;
+  }
 }

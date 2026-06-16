@@ -57,7 +57,7 @@ function ItemCard({ item }: { item: WardrobeItem }) {
   const secondary = item.secondary_color_hex ?? undefined;
 
   return (
-    <Card className="group overflow-hidden">
+    <Card className="group overflow-hidden transition-shadow hover:shadow-card-hover">
       <Link href={`/wardrobe/${item.id}`} className="block">
         <div className="relative aspect-square w-full overflow-hidden bg-muted">
           {item.primary_image_url ? (
@@ -65,7 +65,7 @@ function ItemCard({ item }: { item: WardrobeItem }) {
               src={item.primary_image_url}
               alt={item.style ? `${titleCase(item.style)} ${item.category}` : item.category}
               category={item.category as ThumbCategory}
-              className="h-full w-full transition-transform group-hover:scale-105"
+              className="h-full w-full transition-transform duration-300 group-hover:scale-[1.06]"
             />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">
@@ -97,11 +97,11 @@ function ItemCard({ item }: { item: WardrobeItem }) {
         <div className="flex items-center justify-between">
           <Link
             href={`/wardrobe/${item.id}`}
-            className="text-sm font-medium capitalize hover:underline"
+            className="font-display text-sm font-semibold capitalize hover:text-primary"
           >
             {item.category}
           </Link>
-          <span className="text-xs text-muted-foreground" title="Times worn">
+          <span className="text-xs tabular-nums text-muted-foreground" title="Times worn">
             {item.wear_count}× worn
           </span>
         </div>
@@ -178,56 +178,60 @@ export function WardrobeGrid({ items }: { items: WardrobeItem[] }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-4 text-sm">
-        <div className="flex items-center gap-1">
-          <span className="text-muted-foreground">Group:</span>
-          {(['category', 'style'] as const).map((g) => (
-            <button
-              key={g}
-              type="button"
-              onClick={() => setGroup(g)}
-              aria-pressed={group === g}
-              className={cn(
-                'rounded-md px-2.5 py-1 capitalize transition-colors',
-                group === g
-                  ? 'bg-secondary text-secondary-foreground font-medium'
-                  : 'text-muted-foreground hover:bg-muted',
-              )}
-            >
-              {g}
-            </button>
-          ))}
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3 text-sm">
+        <div className="flex items-center gap-2">
+          <span className="eyebrow">Group</span>
+          <div className="inline-flex items-center gap-1 rounded-full border border-border/80 bg-card/60 p-0.5">
+            {(['category', 'style'] as const).map((g) => (
+              <button
+                key={g}
+                type="button"
+                onClick={() => setGroup(g)}
+                aria-pressed={group === g}
+                className={cn(
+                  'rounded-full px-3 py-1 capitalize transition-colors',
+                  group === g
+                    ? 'bg-primary font-medium text-primary-foreground'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {g}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="flex items-center gap-1">
-          <span className="text-muted-foreground">Sort:</span>
-          {(
-            [
-              ['default', 'Catalog'],
-              ['color', 'Color'],
-            ] as const
-          ).map(([s, label]) => (
-            <button
-              key={s}
-              type="button"
-              onClick={() => setSort(s)}
-              aria-pressed={sort === s}
-              className={cn(
-                'rounded-md px-2.5 py-1 transition-colors',
-                sort === s
-                  ? 'bg-secondary text-secondary-foreground font-medium'
-                  : 'text-muted-foreground hover:bg-muted',
-              )}
-            >
-              {label}
-            </button>
-          ))}
+        <div className="flex items-center gap-2">
+          <span className="eyebrow">Sort</span>
+          <div className="inline-flex items-center gap-1 rounded-full border border-border/80 bg-card/60 p-0.5">
+            {(
+              [
+                ['default', 'Catalog'],
+                ['color', 'Color'],
+              ] as const
+            ).map(([s, label]) => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => setSort(s)}
+                aria-pressed={sort === s}
+                className={cn(
+                  'rounded-full px-3 py-1 transition-colors',
+                  sort === s
+                    ? 'bg-primary font-medium text-primary-foreground'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
       {groups.map(({ key, items: groupItems }) => (
         <section key={key}>
-          <h2 className="mb-2 text-sm font-semibold capitalize text-muted-foreground">
-            {titleCase(key)}{' '}
+          <h2 className="rule-label mb-3">
+            <span className="capitalize text-foreground">{titleCase(key)}</span>
             <span className="font-normal">({groupItems.length})</span>
           </h2>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">

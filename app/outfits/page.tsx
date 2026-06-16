@@ -106,31 +106,35 @@ export default async function OutfitsPage({
     .filter((g) => g.list.length > 0);
 
   return (
-    <main className="mx-auto max-w-3xl space-y-6 p-4 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <main className="mx-auto max-w-3xl animate-fade-up space-y-6 p-4 sm:p-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">Today’s outfits</h1>
-          <p className="text-sm text-muted-foreground">
-            {outfits.length} look{outfits.length === 1 ? '' : 's'} for{' '}
-            {ZONE_LABEL[zone]} · {date}
+          <p className="eyebrow">Today · {date}</p>
+          <h1 className="text-3xl font-bold">Today’s outfits</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {outfits.length} look{outfits.length === 1 ? '' : 's'} curated for{' '}
+            {ZONE_LABEL[zone]}
           </p>
         </div>
         <RegenerateButton date={date} zone={zone} />
       </div>
 
       {/* Climate toggle — the toggle is authoritative for the zone. */}
-      <div className="flex items-center gap-1 text-sm" role="group" aria-label="Climate">
-        <span className="mr-1 text-muted-foreground">Climate:</span>
+      <div
+        className="inline-flex items-center gap-1 rounded-full border border-border/80 bg-card/60 p-1 text-sm"
+        role="group"
+        aria-label="Climate"
+      >
         {(['chicago_cold', 'miami_warm'] as ToggleZone[]).map((z) => (
           <Link
             key={z}
             href={`/outfits?zone=${z}`}
             aria-current={zone === z ? 'true' : undefined}
             className={cn(
-              'rounded-md px-2.5 py-1 transition-colors',
+              'rounded-full px-4 py-1 font-medium transition-colors',
               zone === z
-                ? 'bg-secondary text-secondary-foreground font-medium'
-                : 'text-muted-foreground hover:bg-muted',
+                ? 'bg-primary text-primary-foreground'
+                : 'text-muted-foreground hover:text-foreground',
             )}
           >
             {ZONE_LABEL[z]}
@@ -139,14 +143,14 @@ export default async function OutfitsPage({
       </div>
 
       {climateFailSoft ? (
-        <div className="rounded-md border border-amber-300/60 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+        <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-2.5 text-sm text-destructive">
           Could not reach the weather service — showing {ZONE_LABEL[zone]} looks
           without a live temperature check (outerwear optional).
         </div>
       ) : null}
 
       {byActivity.length === 0 ? (
-        <div className="rounded-xl border border-dashed p-12 text-center">
+        <div className="rounded-xl border border-dashed border-border p-12 text-center">
           <p className="text-sm text-muted-foreground">
             No outfits could be assembled for {ZONE_LABEL[zone]} today.
           </p>
@@ -156,18 +160,19 @@ export default async function OutfitsPage({
           </p>
         </div>
       ) : (
-        <div className="space-y-8">
+        <div className="space-y-9">
           {byActivity.map(({ activity, list }) => (
             <section key={activity} className="space-y-3">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                {ACTIVITY_LABEL[activity]}
-              </h2>
+              <h2 className="rule-label">{ACTIVITY_LABEL[activity]}</h2>
               {list.map((o) => (
-                <Card key={o.id} className="space-y-3 p-4">
+                <Card key={o.id} className="space-y-4 p-5 transition-shadow hover:shadow-card-hover">
                   <div className="flex items-start justify-between gap-3">
-                    <div className="space-y-1">
+                    <div className="space-y-1.5">
                       {o.cohesion_score != null ? (
-                        <Badge variant="secondary" className="font-normal">
+                        <Badge
+                          variant="outline"
+                          className="border-olive/40 font-normal text-olive"
+                        >
                           cohesion {o.cohesion_score.toFixed(2)}
                         </Badge>
                       ) : null}

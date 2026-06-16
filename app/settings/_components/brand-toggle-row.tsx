@@ -61,7 +61,7 @@ export function BrandToggleRow({ brand }: { brand: SettingsBrand }) {
         <div className="flex items-center gap-2">
           <p className="truncate font-medium">{brand.name}</p>
           {brand.is_premium ? (
-            <Badge className="bg-amber-500 font-normal text-white">Premium</Badge>
+            <Badge className="font-normal">Premium</Badge>
           ) : null}
           {tier4 ? (
             <Badge variant="outline" className="font-normal text-muted-foreground">

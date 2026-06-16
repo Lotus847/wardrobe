@@ -20,32 +20,38 @@ export async function BudgetHeader() {
   return (
     <section
       aria-label="Budget"
-      className="mx-auto max-w-5xl px-4 py-3"
+      className="mx-auto max-w-5xl px-4 py-2.5"
     >
-      <div className="flex items-baseline justify-between text-xs text-muted-foreground">
-        <span>
-          <span className="font-medium text-foreground">
+      <div className="flex items-baseline justify-between text-xs">
+        <span className="text-muted-foreground">
+          <span className="font-semibold tabular-nums text-foreground">
             {formatCents(spent_cents)}
           </span>{' '}
           spent
           {potential_cents > 0 ? (
             <>
               {' '}
-              <span className="opacity-70">
-                (+{formatCents(potential_cents)} potential)
+              <span className="text-olive">
+                +{formatCents(potential_cents)} pending
               </span>
             </>
           ) : null}
         </span>
-        <span>
+        <span className="text-muted-foreground tabular-nums">
           of {formatCents(total_budget_cents)} ·{' '}
-          <span className={remaining < 0 ? 'text-destructive' : undefined}>
+          <span
+            className={
+              remaining < 0
+                ? 'font-semibold text-destructive'
+                : 'font-medium text-foreground'
+            }
+          >
             {formatCents(remaining)} left
           </span>
         </span>
       </div>
       <div
-        className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-muted"
+        className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-secondary"
         role="progressbar"
         aria-valuemin={0}
         aria-valuemax={total_budget_cents}
@@ -53,12 +59,13 @@ export async function BudgetHeader() {
         aria-label="Spent vs budget"
       >
         <div className="flex h-full w-full">
+          {/* Confirmed spend = navy; potential/pending = olive at low opacity. */}
           <div
-            className="h-full bg-foreground"
+            className="h-full bg-primary transition-all duration-500"
             style={{ width: `${spentPct}%` }}
           />
           <div
-            className="h-full bg-foreground/25"
+            className="h-full bg-olive/45 transition-all duration-500"
             style={{ width: `${potentialPct}%` }}
           />
         </div>

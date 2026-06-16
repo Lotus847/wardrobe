@@ -49,9 +49,9 @@ export function AttributeChip({
       <Link
         href={scanHref}
         className={cn(
-          'inline-flex items-center gap-1 rounded-md border border-dashed px-2.5 py-0.5',
+          'inline-flex items-center gap-1 rounded-full border border-dashed border-border px-2.5 py-0.5',
           'text-xs font-medium text-muted-foreground transition-colors',
-          'hover:border-foreground/40 hover:text-foreground',
+          'hover:border-primary/40 hover:text-primary',
         )}
         aria-label={`Scan the tag to add ${attrName}`}
       >
@@ -84,13 +84,13 @@ export function AttributeChip({
         onClick={onConfirm}
         disabled={pending}
         className={cn(
-          'inline-flex items-center gap-1 rounded-md border border-dashed border-foreground/40 px-2.5 py-0.5',
-          'text-xs font-medium transition-colors hover:bg-muted disabled:opacity-50',
+          'inline-flex items-center gap-1 rounded-full border border-dashed border-olive/50 bg-olive/5 px-2.5 py-0.5',
+          'text-xs font-medium transition-colors hover:bg-olive/10 disabled:opacity-50',
         )}
         aria-label={`Confirm ${attrName} is ${value}`}
       >
         <span className="capitalize">{value}</span>
-        <Check className="h-3 w-3 opacity-60" aria-hidden />
+        <Check className="h-3 w-3 text-olive" aria-hidden />
         <span className="text-muted-foreground">{pending ? '…' : 'confirm?'}</span>
       </button>
     );

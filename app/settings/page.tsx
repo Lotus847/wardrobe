@@ -37,10 +37,11 @@ export default async function SettingsPage() {
   const preset = rateToPreset(prefs?.learning_rate ?? 0.2);
 
   return (
-    <main className="mx-auto max-w-2xl space-y-8 p-4 sm:p-6">
+    <main className="mx-auto max-w-2xl animate-fade-up space-y-8 p-4 sm:p-6">
       <div>
-        <h1 className="text-2xl font-semibold">Settings</h1>
-        <p className="text-sm text-muted-foreground">
+        <p className="eyebrow">Preferences</p>
+        <h1 className="text-3xl font-bold">Settings</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
           Your taste, budget, climate, and how fast the app adapts. Changes are
           config — they apply on the next discovery run.
         </p>
@@ -50,7 +51,7 @@ export default async function SettingsPage() {
         {/* Taste: styles / colors / fits / notes (spec §A). */}
         <Card className="space-y-5 p-5">
           <div>
-            <h2 className="text-sm font-semibold">Taste</h2>
+            <h2 className="font-display text-base font-semibold">Taste</h2>
             <p className="text-xs text-muted-foreground">
               Comma-separated. These anchor discovery and outfit cohesion.
             </p>
@@ -105,7 +106,7 @@ export default async function SettingsPage() {
         {/* Budget + price band (hard gates; dollars in, cents stored). */}
         <Card className="space-y-5 p-5">
           <div>
-            <h2 className="text-sm font-semibold">Budget</h2>
+            <h2 className="font-display text-base font-semibold">Budget</h2>
             <p className="text-xs text-muted-foreground">
               Total build budget and the per-item price band (a hard gate in
               discovery).
@@ -154,7 +155,7 @@ export default async function SettingsPage() {
         {/* Climate (two zones; hard gate in outfit assembly). */}
         <Card className="space-y-5 p-5">
           <div>
-            <h2 className="text-sm font-semibold">Climate</h2>
+            <h2 className="font-display text-base font-semibold">Climate</h2>
             <p className="text-xs text-muted-foreground">
               Outfits are curated per climate zone.
             </p>
@@ -180,7 +181,7 @@ export default async function SettingsPage() {
         {/* Learning rate (single plain-language control; spec §C presets). */}
         <Card className="space-y-4 p-5">
           <div>
-            <h2 className="text-sm font-semibold">Adaptation speed</h2>
+            <h2 className="font-display text-base font-semibold">Adaptation speed</h2>
             <p className="text-xs text-muted-foreground">
               How fast should the app adapt to your likes and dislikes? It only
               shades ordering — your form always pins your taste.
@@ -201,7 +202,7 @@ export default async function SettingsPage() {
           scraping). These are their own server actions, not part of the form. */}
       <Card className="space-y-1 p-5">
         <div className="pb-2">
-          <h2 className="text-sm font-semibold">Brands</h2>
+          <h2 className="font-display text-base font-semibold">Brands</h2>
           <p className="text-xs text-muted-foreground">
             <span className="font-medium">Known</span> hides a brand from new
             discovery.{' '}

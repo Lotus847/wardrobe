@@ -74,7 +74,7 @@ export function PurchaseResolution({
     <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
       <label className="flex flex-col gap-1 text-xs text-muted-foreground">
         Amount paid
-        <span className="flex items-center rounded-md border bg-background px-2 focus-within:ring-1 focus-within:ring-ring">
+        <span className="flex items-center rounded-lg border border-input bg-card px-2 shadow-card focus-within:ring-2 focus-within:ring-ring">
           <span aria-hidden className="text-muted-foreground">
             $
           </span>
@@ -93,7 +93,13 @@ export function PurchaseResolution({
       </label>
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" size="sm" onClick={onConfirm} disabled={pending}>
+        <Button
+          type="button"
+          size="sm"
+          variant="olive"
+          onClick={onConfirm}
+          disabled={pending}
+        >
           <Check className="h-4 w-4" aria-hidden /> I bought it
         </Button>
         <Button

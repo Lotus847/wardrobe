@@ -16,11 +16,12 @@ export default async function WardrobePage() {
   const items = await getWardrobeItems();
 
   return (
-    <main className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6">
-      <div className="flex items-center justify-between">
+    <main className="mx-auto max-w-5xl animate-fade-up space-y-6 p-4 sm:p-6">
+      <div className="flex items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">Wardrobe</h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="eyebrow">Your closet</p>
+          <h1 className="text-3xl font-bold">Wardrobe</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
             {items.length} item{items.length === 1 ? '' : 's'} you own
           </p>
         </div>
@@ -31,7 +32,7 @@ export default async function WardrobePage() {
       </div>
 
       {items.length === 0 ? (
-        <div className="rounded-xl border border-dashed p-12 text-center">
+        <div className="rounded-xl border border-dashed border-border p-12 text-center">
           <p className="text-sm text-muted-foreground">
             Your wardrobe is empty.
           </p>

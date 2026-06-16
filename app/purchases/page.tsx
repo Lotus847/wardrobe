@@ -37,15 +37,16 @@ function PendingCard({ item }: { item: PendingPurchase }) {
         </div>
         <div className="min-w-0 flex-1">
           {item.brand_name ? (
-            <p className="truncate text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              {item.brand_name}
-            </p>
+            <p className="eyebrow truncate">{item.brand_name}</p>
           ) : null}
           <p className="truncate font-medium leading-tight">
             {item.title ?? item.category}
           </p>
           <p className="text-sm text-muted-foreground">
-            Listed at {formatCents(item.price_cents_at_click)}
+            Listed at{' '}
+            <span className="font-medium tabular-nums text-foreground">
+              {formatCents(item.price_cents_at_click)}
+            </span>
           </p>
           <a
             href={item.product_url}
@@ -75,32 +76,31 @@ export default async function PurchasesPage() {
   ]);
 
   return (
-    <main className="mx-auto max-w-2xl space-y-6 p-4 sm:p-6">
+    <main className="mx-auto max-w-2xl animate-fade-up space-y-6 p-4 sm:p-6">
       <div>
-        <h1 className="text-2xl font-semibold">Purchases</h1>
-        <p className="text-sm text-muted-foreground">
+        <p className="eyebrow">Confirm &amp; track</p>
+        <h1 className="text-3xl font-bold">Purchases</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
           Confirm what you actually bought. Confirmed items join your wardrobe and
           become outfit-eligible.
         </p>
       </div>
 
-      <Card className="flex items-baseline justify-between gap-4 p-4">
+      <Card className="flex items-baseline justify-between gap-4 p-5">
         <div>
-          <p className="text-xs uppercase tracking-wide text-muted-foreground">
-            Spent so far
-          </p>
-          <p className="text-2xl font-semibold tabular-nums">
+          <p className="eyebrow">Spent so far</p>
+          <p className="font-display text-3xl font-semibold tabular-nums text-primary">
             {formatCents(budget.spent_cents)}
           </p>
         </div>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-xs tabular-nums text-muted-foreground">
           {formatCents(budget.potential_cents)} potential · of{' '}
           {formatCents(budget.total_budget_cents)}
         </p>
       </Card>
 
       {pending.length === 0 ? (
-        <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
+        <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
           No pending purchases. When you Buy from your{' '}
           <Link href="/cart" className="font-medium underline">
             cart
