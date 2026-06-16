@@ -37,6 +37,9 @@ export type ItemCategory =
   | 'hats'
   | 'accessories';
 
+/** climate_zone enum (db/migrations/0001_canonical_schema.sql). */
+export type ClimateZone = 'chicago_cold' | 'miami_warm' | 'all_climate';
+
 export type AttrConfidence = 'high' | 'medium' | 'low';
 export type AttrSource =
   | 'garment_photo'
@@ -103,6 +106,28 @@ export interface Budget {
   total_budget_cents: number;
   spent_cents: number;
   potential_cents: number;
+}
+
+export type ScraperTier =
+  | 'tier1_shopify_json'
+  | 'tier2_jsonld'
+  | 'tier2_embedded_state'
+  | 'tier4_manual';
+
+/**
+ * A brand row as the settings screen consumes it for the known/allowlist toggle
+ * list. `is_allowlisted` is the deliberate live-scrape authorization (NEVER set by
+ * discovery); `is_known` MINUSes the brand from novelty discovery. `detected_tier`
+ * is the exists-gate's advisory probe result (informational; a tier4 brand cannot be
+ * live-scraped even if allowlisted).
+ */
+export interface SettingsBrand {
+  id: string;
+  name: string;
+  is_allowlisted: boolean;
+  is_known: boolean;
+  is_premium: boolean;
+  detected_tier: ScraperTier | null;
 }
 
 export type OutfitSlot =
@@ -279,6 +304,25 @@ export const getPreferences = unstable_cache(
     } as Preferences;
   },
   ['preferences'],
+  { tags: [TAGS.prefs] },
+);
+
+/**
+ * All brands for the settings toggle list, ordered by name. Surfaces the two
+ * user-controlled flags (is_allowlisted, is_known) plus the advisory premium flag
+ * and detected scraper tier. Tagged on prefs so a toggle re-reads the list.
+ */
+export const getSettingsBrands = unstable_cache(
+  async (): Promise<SettingsBrand[]> => {
+    const pool = getPool();
+    const { rows } = await pool.query(
+      `SELECT id, name, is_allowlisted, is_known, is_premium, detected_tier
+         FROM brands
+        ORDER BY name`,
+    );
+    return rows as SettingsBrand[];
+  },
+  ['settings-brands'],
   { tags: [TAGS.prefs] },
 );
 
