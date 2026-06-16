@@ -17,6 +17,7 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { bootDevDb, stopDevDb } from './dev-db.js';
 import { runMigrations } from '../db/scripts/migrate.js';
+import { ensureModel } from './fetch-model.js';
 
 const { Pool } = pg;
 
@@ -94,6 +95,15 @@ async function main(): Promise<void> {
 
   // (3) seed when empty
   await seedIfEmpty(unpooled);
+
+  // (3b) pre-download the local CLIP vision model out-of-band (Next's patched
+  // fetch can't buffer the ~350MB weights). Fail-soft: cataloging falls back to
+  // color-only if this is skipped. Fast no-op once the weights are cached.
+  try {
+    await ensureModel();
+  } catch (e) {
+    console.warn('[dev] vision model prefetch skipped (cataloging will color-only):', (e as Error)?.message);
+  }
 
   // (4) next dev (inherits stdio so its output streams to this terminal)
   console.log('[dev] starting next dev on http://localhost:3000 ...');

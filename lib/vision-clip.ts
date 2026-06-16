@@ -33,11 +33,17 @@ export type ItemCategory =
 /** The HF model id (CLIP, ONNX-exported by Xenova) used for zero-shot vision. */
 export const CLIP_MODEL = 'Xenova/clip-vit-base-patch32';
 
-// Persist downloaded weights under $LOCAL_DATA_DIR/models so they survive a
-// `pnpm install` (node_modules is the default cache and gets blown away). Allow
-// remote model fetch (the one-time download); inferences stay local thereafter.
+// Weights live under $LOCAL_DATA_DIR/models (persists across `pnpm install`).
+// LOCAL-ONLY at runtime: `allowRemoteModels = false` so loading NEVER calls fetch
+// inside the Next.js server — Next patches global fetch to cache responses and
+// chokes trying to buffer the ~350MB model.onnx as a string ("Cannot create a
+// string longer than 0x1fffffe8"). The model is pre-downloaded out-of-band by
+// scripts/fetch-model.mjs (plain Node, unpatched fetch), run by `pnpm dev` before
+// next dev starts. If the cache is somehow absent, getClassifier() rejects and the
+// catalog handler fail-softs to color-only (never crashes the upload).
 env.cacheDir = resolve(process.env.LOCAL_DATA_DIR ?? './data', 'models');
-env.allowRemoteModels = true;
+env.allowLocalModels = true;
+env.allowRemoteModels = false;
 
 /**
  * The minimal pipeline surface this module relies on: call it with an image input
