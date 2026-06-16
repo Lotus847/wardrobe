@@ -11,7 +11,7 @@ const nextConfig: NextConfig = {
       { protocol: 'https', hostname: '*.public.blob.vercel-storage.com' },
     ],
   },
-  webpack: (config, { isServer }) => {
+  webpack: (config) => {
     // The @wardrobe/core and @wardrobe/db workspace packages are TS source
     // resolved via tsconfig `paths` (no build step). Their internal ESM
     // specifiers use the `.js` extension (e.g. './cohesion/color.js',
@@ -24,25 +24,6 @@ const nextConfig: NextConfig = {
       '.js': ['.ts', '.tsx', '.js', '.jsx'],
       '.mjs': ['.mts', '.mjs'],
     };
-
-    // The upload page ('use client') imports the uploadItem server action, so Next
-    // walks that 'use server' file's module graph to register a CLIENT action
-    // reference. That graph reaches the Node-only local-vision stack — native .node
-    // addons (onnxruntime-node, sharp) that webpack cannot resolve for a browser
-    // target — and `next dev` fails the route with "Module not found: Can't resolve
-    // '@huggingface/transformers'". The client NEVER executes the action body (the
-    // call is proxied to the server), so resolve these to empty modules in the
-    // client compile only. The server build is untouched (serverExternalPackages
-    // externalizes them and loads the real native modules at runtime). `next build`
-    // already tolerated this by stripping the action body from the client bundle.
-    if (!isServer) {
-      config.resolve.alias = {
-        ...(config.resolve.alias ?? {}),
-        '@huggingface/transformers': false,
-        'onnxruntime-node': false,
-        sharp: false,
-      };
-    }
     return config;
   },
 };

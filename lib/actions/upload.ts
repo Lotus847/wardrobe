@@ -28,16 +28,15 @@ import { enqueueJob } from '@wardrobe/db/queue.js';
 import { getPool } from '@/lib/db';
 import { TAGS } from '@/lib/queries';
 import { saveImageBytes } from '@/lib/storage';
+import { visionCatalogLocal } from '../../worker/src/handlers/vision-catalog-local';
 
-// NOTE: the vision handler (→ lib/vision-clip → @huggingface/transformers, a
-// Node-only native package) is imported DYNAMICALLY inside catalogOne — never at
-// module top level. This page-imported 'use server' file is walked by Next's
-// client-imported action-entry loader; a STATIC import of the handler pulls the
-// native onnxruntime addon into a client-targeted compile and `next dev` fails with
-// "Module not found: Can't resolve '@huggingface/transformers'". A dynamic import
-// keeps it off every client graph and only resolves at runtime on the server (where
-// serverExternalPackages externalizes it). `next build` tolerated the static import;
-// `next dev` does not.
+// This 'use server' module reaches the Node-only local-vision stack
+// (@huggingface/transformers / onnxruntime-node native addon) via the handler
+// above. That is SAFE here only because no CLIENT component imports this file:
+// the upload page POSTs to the /api/catalog route handler instead of importing
+// these actions. (A client import would make Next compile this graph for the
+// browser and fail with "Can't resolve '@huggingface/transformers'".) These
+// actions remain for direct/server callers and unit tests.
 
 /** Placeholder category for the draft row; CLIP overwrites it during cataloging. */
 const PLACEHOLDER_CATEGORY = 'tops';
@@ -94,11 +93,7 @@ async function catalogOne(file: File): Promise<UploadResult> {
     );
 
     // Invoke the handler INLINE (dev has no worker loop). Status-guarded, so a later
-    // real worker draining the queued row is a no-op. Dynamic import (see top-of-file
-    // note) keeps the Node-only CLIP/onnx graph out of the client action bundle.
-    const { visionCatalogLocal } = await import(
-      '../../worker/src/handlers/vision-catalog-local'
-    );
+    // real worker draining the queued row is a no-op.
     const job = {
       id: itemId,
       type: 'vision_catalog',

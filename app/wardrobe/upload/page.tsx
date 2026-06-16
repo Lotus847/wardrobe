@@ -2,18 +2,29 @@
 
 // Upload page (Screen 1 add-item flow). Client-side: pick ONE OR MANY photos,
 // downsample each to <=1568px long edge via canvas (so full-res phone photos never
-// hit storage), then POST the bytes to the uploadItems Server Action. The local
-// AI vision handler runs INLINE inside that action (dev has no worker loop) and
-// now classifies CATEGORY / pattern / style on-device via CLIP — so there is NO
-// manual category dropdown anymore. We catalog files one at a time, updating a
-// per-file status list (queued -> cataloging -> done/failed) as each completes.
+// hit storage), then POST the bytes to the /api/catalog route handler. That handler
+// runs the local AI vision pipeline server-side (dev has no worker loop) and
+// classifies CATEGORY / pattern / style on-device via CLIP — so there is NO manual
+// category dropdown anymore. We POST one file at a time, updating a per-file status
+// list (queued -> cataloging -> done/failed) as each completes.
+//
+// We deliberately call the route handler over fetch instead of importing the upload
+// SERVER ACTION here: the action's module graph reaches the Node-only vision stack
+// (onnxruntime-node / sharp native addons), which cannot be compiled for the browser
+// and would break this client page's build.
 import * as React from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { uploadItem } from '@/lib/actions/upload';
 import { Button } from '@/components/ui/button';
 
 const MAX_EDGE = 1568;
+
+/** Result shape returned per image by the /api/catalog route handler. */
+interface UploadResult {
+  ok: boolean;
+  itemId?: string;
+  error?: string;
+}
 
 type FileStatus = 'queued' | 'cataloging' | 'done' | 'failed';
 
@@ -115,9 +126,13 @@ export default function UploadPage() {
         const blob = await downsampleToBlob(entry.file);
         const fd = new FormData();
         fd.append('image', blob, 'upload.jpg');
-        const res = await uploadItem(fd);
-        if (!res.ok || !res.itemId) {
-          throw new Error(res.error ?? 'Upload failed');
+        const resp = await fetch('/api/catalog', { method: 'POST', body: fd });
+        const json = (await resp.json().catch(() => null)) as
+          | { results?: UploadResult[] }
+          | null;
+        const res = json?.results?.[0];
+        if (!resp.ok || !res || !res.ok || !res.itemId) {
+          throw new Error(res?.error ?? `Upload failed (${resp.status})`);
         }
         patch(entry.id, { status: 'done', itemId: res.itemId });
         okCount++;
