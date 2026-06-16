@@ -8,6 +8,7 @@
 // their TAGS + signatures are fixed now so callers and revalidation are stable.
 import { unstable_cache, revalidateTag } from 'next/cache';
 import { getPool } from './db';
+import { potentialCentsTx } from './buy-flow';
 
 export const TAGS = {
   // Phase-0 legacy tags (kept so existing stubs/routes stay valid).
@@ -289,6 +290,9 @@ export const getPreferences = unstable_cache(
 export const getBudget = unstable_cache(
   async (): Promise<Budget> => {
     const pool = getPool();
+    // Potential (open cart + pending clicks, deduped per item) is shared with the
+    // X1 buy-flow tests via potentialCentsTx — single source of truth for the
+    // count-once rule.
     const [ledger, prefs, potential] = await Promise.all([
       pool.query(
         `SELECT COALESCE(SUM(amount_cents), 0)::int AS spent_cents FROM budget_ledger`,
@@ -296,34 +300,12 @@ export const getBudget = unstable_cache(
       pool.query(
         `SELECT total_budget_cents FROM preferences ORDER BY updated_at DESC LIMIT 1`,
       ),
-      // Potential = open cart lines + clicked-but-unconfirmed purchase clicks,
-      // deduped by item_id so a clicked cart item is counted ONCE (in pending).
-      pool.query(
-        `WITH pending AS (
-           SELECT DISTINCT ON (pc.item_id) pc.item_id,
-                  COALESCE(pc.price_cents_at_click, 0) AS cents
-           FROM purchase_clicks pc
-           WHERE pc.confirmed_purchased IS NULL
-           ORDER BY pc.item_id, pc.clicked_at DESC
-         ),
-         cart_open AS (
-           SELECT c.item_id, COALESCE(r.price_cents, 0) AS cents
-           FROM cart c
-           LEFT JOIN recommendations r ON r.item_id = c.item_id
-           WHERE c.removed_at IS NULL
-             AND c.item_id NOT IN (SELECT item_id FROM pending)
-         )
-         SELECT COALESCE(
-                  (SELECT SUM(cents) FROM pending) +
-                  (SELECT COALESCE(SUM(cents), 0) FROM cart_open),
-                  0
-                )::int AS potential_cents`,
-      ),
+      potentialCentsTx(pool),
     ]);
     return {
       total_budget_cents: prefs.rows[0]?.total_budget_cents ?? 0,
       spent_cents: ledger.rows[0]?.spent_cents ?? 0,
-      potential_cents: potential.rows[0]?.potential_cents ?? 0,
+      potential_cents: potential,
     };
   },
   ['budget'],
@@ -331,24 +313,152 @@ export const getBudget = unstable_cache(
 );
 
 // ----------------------------------------------------------------------------
-// Discovery / cart / purchases / outfits — STUBS (filled in their own Parts).
-// Signatures + TAGS are fixed now so callers and revalidation stay stable.
+// Discovery deck / cart / pending purchases (X1) — REAL.
 // ----------------------------------------------------------------------------
 
+export type StockStatus = 'in_stock' | 'sold_out' | 'unknown';
+
+/** A discovery-deck candidate: the recommended item + its recommendation fields.
+ *  Price IS shown here (the buy side). Shoes are excluded upstream at surfacing. */
+export interface DeckItem {
+  id: string;
+  category: ItemCategory;
+  dominant_color_hex: string | null;
+  secondary_color_hex: string | null;
+  style: string | null;
+  fit: string | null;
+  climate_zone: 'chicago_cold' | 'miami_warm' | 'all_climate';
+  primary_image_url: string | null;
+  recommendation_id: string;
+  brand_name: string | null;
+  product_url: string;
+  title: string;
+  price_cents: number | null;
+  currency: string;
+  is_premium: boolean;
+  comparative_notes: string | null;
+  compatibility_count: number | null;
+  compatibility_flag: boolean;
+  cohesion_score: number | null;
+  stock_status: StockStatus;
+  last_verify_fail_soft: boolean;
+}
+
+/** An open cart line (status='cart', removed_at IS NULL) + its recommendation. */
+export interface CartItem {
+  id: string;
+  category: ItemCategory;
+  dominant_color_hex: string | null;
+  secondary_color_hex: string | null;
+  style: string | null;
+  fit: string | null;
+  primary_image_url: string | null;
+  added_at: string;
+  compatibility_flag: boolean;
+  recommendation_id: string | null;
+  brand_name: string | null;
+  product_url: string | null;
+  title: string | null;
+  price_cents: number | null;
+  currency: string | null;
+  is_premium: boolean | null;
+  stock_status: StockStatus | null;
+  last_verify_fail_soft: boolean | null;
+}
+
+/** A pending purchase (status='purchased' + its latest unconfirmed click). */
+export interface PendingPurchase {
+  id: string;
+  category: ItemCategory;
+  dominant_color_hex: string | null;
+  style: string | null;
+  fit: string | null;
+  primary_image_url: string | null;
+  brand_name: string | null;
+  title: string | null;
+  purchase_click_id: string;
+  product_url: string;
+  price_cents_at_click: number | null;
+  clicked_at: string;
+}
+
+/** Recommended-lineage deck, ordered cohesion_score DESC (shoes excluded upstream). */
 export const getDeck = unstable_cache(
-  async (): Promise<unknown[]> => [],
+  async (): Promise<DeckItem[]> => {
+    const pool = getPool();
+    const { rows } = await pool.query(
+      `SELECT
+         i.id, i.category, i.dominant_color_hex, i.secondary_color_hex,
+         i.style, i.fit, i.climate_zone, i.primary_image_url,
+         r.id AS recommendation_id, b.name AS brand_name,
+         r.product_url, r.title, r.price_cents, r.currency, r.is_premium,
+         r.comparative_notes, r.compatibility_count, r.compatibility_flag,
+         r.cohesion_score, r.stock_status, r.last_verify_fail_soft
+       FROM items i
+       JOIN recommendations r ON r.item_id = i.id
+       LEFT JOIN brands b ON b.id = r.brand_id
+       WHERE i.status = 'recommended'
+       ORDER BY r.cohesion_score DESC NULLS LAST, i.created_at`,
+    );
+    return rows.map((r) => ({
+      ...r,
+      cohesion_score: r.cohesion_score == null ? null : Number(r.cohesion_score),
+    })) as DeckItem[];
+  },
   ['deck'],
   { tags: [TAGS.deck] },
 );
 
+/** Open cart lane (status='cart'), newest first. */
 export const getCart = unstable_cache(
-  async (): Promise<unknown[]> => [],
+  async (): Promise<CartItem[]> => {
+    const pool = getPool();
+    const { rows } = await pool.query(
+      `SELECT
+         i.id, i.category, i.dominant_color_hex, i.secondary_color_hex,
+         i.style, i.fit, i.primary_image_url,
+         c.added_at, c.compatibility_flag,
+         r.id AS recommendation_id, b.name AS brand_name,
+         r.product_url, r.title, r.price_cents, r.currency, r.is_premium,
+         r.stock_status, r.last_verify_fail_soft
+       FROM items i
+       JOIN cart c ON c.item_id = i.id
+       LEFT JOIN recommendations r ON r.item_id = i.id
+       LEFT JOIN brands b ON b.id = r.brand_id
+       WHERE i.status = 'cart' AND c.removed_at IS NULL
+       ORDER BY c.added_at DESC`,
+    );
+    return rows as CartItem[];
+  },
   ['cart'],
   { tags: [TAGS.cart] },
 );
 
+/** Pending-purchase lane: status='purchased' AND a still-unconfirmed buy click. */
 export const getPurchasesPending = unstable_cache(
-  async (): Promise<unknown[]> => [],
+  async (): Promise<PendingPurchase[]> => {
+    const pool = getPool();
+    const { rows } = await pool.query(
+      `SELECT
+         i.id, i.category, i.dominant_color_hex, i.style, i.fit, i.primary_image_url,
+         b.name AS brand_name, r.title,
+         pc.id AS purchase_click_id, pc.product_url,
+         pc.price_cents_at_click, pc.clicked_at
+       FROM items i
+       JOIN LATERAL (
+         SELECT id, product_url, price_cents_at_click, clicked_at
+           FROM purchase_clicks
+          WHERE item_id = i.id AND confirmed_purchased IS NULL
+          ORDER BY clicked_at DESC
+          LIMIT 1
+       ) pc ON TRUE
+       LEFT JOIN recommendations r ON r.item_id = i.id
+       LEFT JOIN brands b ON b.id = r.brand_id
+       WHERE i.status = 'purchased'
+       ORDER BY pc.clicked_at DESC`,
+    );
+    return rows as PendingPurchase[];
+  },
   ['purchases-pending'],
   { tags: [TAGS.purchases] },
 );
