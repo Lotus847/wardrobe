@@ -1,13 +1,13 @@
 'use client';
 
-// Upload page (Screen 1 add-item flow). Client-side: pick a photo + category,
-// downsample to <=1568px long edge via canvas (so full-res phone photos never
-// hit storage), then POST the bytes to the uploadItem Server Action. The local
-// vision handler runs INLINE inside that action (dev has no worker loop), so
-// cataloging is effectively instant — on success we redirect to the item detail
-// where the inferred color swatch + confirm chips render.
+// Upload page (Screen 1 add-item flow). Client-side: pick ONE OR MANY photos,
+// downsample each to <=1568px long edge via canvas (so full-res phone photos never
+// hit storage), then POST the bytes to the uploadItems Server Action. The local
+// AI vision handler runs INLINE inside that action (dev has no worker loop) and
+// now classifies CATEGORY / pattern / style on-device via CLIP — so there is NO
+// manual category dropdown anymore. We catalog files one at a time, updating a
+// per-file status list (queued -> cataloging -> done/failed) as each completes.
 import * as React from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { uploadItem } from '@/lib/actions/upload';
@@ -15,14 +15,16 @@ import { Button } from '@/components/ui/button';
 
 const MAX_EDGE = 1568;
 
-const CATEGORIES = [
-  'tops',
-  'bottoms',
-  'outerwear',
-  'shoes',
-  'hats',
-  'accessories',
-] as const;
+type FileStatus = 'queued' | 'cataloging' | 'done' | 'failed';
+
+interface FileEntry {
+  id: string;
+  file: File;
+  previewUrl: string;
+  status: FileStatus;
+  itemId?: string;
+  error?: string;
+}
 
 /**
  * Downsample an image File to a JPEG Blob whose long edge is <= MAX_EDGE.
@@ -51,51 +53,99 @@ async function downsampleToBlob(file: File): Promise<Blob> {
   return blob;
 }
 
-export default function UploadPage() {
-  const router = useRouter();
-  const [file, setFile] = React.useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
-  const [category, setCategory] = React.useState<(typeof CATEGORIES)[number]>('tops');
-  const [pending, setPending] = React.useState(false);
+const STATUS_LABEL: Record<FileStatus, string> = {
+  queued: 'Queued',
+  cataloging: 'Cataloging…',
+  done: 'Done',
+  failed: 'Failed',
+};
 
+const STATUS_CLASS: Record<FileStatus, string> = {
+  queued: 'text-muted-foreground',
+  cataloging: 'text-primary',
+  done: 'text-olive',
+  failed: 'text-destructive',
+};
+
+export default function UploadPage() {
+  const [entries, setEntries] = React.useState<FileEntry[]>([]);
+  const [pending, setPending] = React.useState(false);
+  const entriesRef = React.useRef<FileEntry[]>([]);
+  entriesRef.current = entries;
+
+  // Revoke any object URLs on unmount so previews do not leak.
   React.useEffect(() => {
-    if (!file) {
-      setPreviewUrl(null);
-      return;
-    }
-    const url = URL.createObjectURL(file);
-    setPreviewUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
+    return () => {
+      for (const e of entriesRef.current) URL.revokeObjectURL(e.previewUrl);
+    };
+  }, []);
+
+  const onPick = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    // Revoke previous previews before replacing the selection.
+    for (const prev of entriesRef.current) URL.revokeObjectURL(prev.previewUrl);
+    setEntries(
+      files.map((file, i) => ({
+        id: `${Date.now()}-${i}-${file.name}`,
+        file,
+        previewUrl: URL.createObjectURL(file),
+        status: 'queued' as const,
+      })),
+    );
+  };
+
+  const patch = (id: string, p: Partial<FileEntry>) =>
+    setEntries((cur) => cur.map((e) => (e.id === id ? { ...e, ...p } : e)));
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!file) {
-      toast.error('Pick a photo first.');
+    if (entries.length === 0) {
+      toast.error('Pick at least one photo first.');
       return;
     }
     setPending(true);
-    try {
-      const blob = await downsampleToBlob(file);
-      const fd = new FormData();
-      fd.append('image', blob, 'upload.jpg');
-      fd.append('category', category);
-      const res = await uploadItem(fd);
-      if (!res.ok || !res.itemId) {
-        throw new Error(res.error ?? 'Upload failed');
+    let okCount = 0;
+    let failCount = 0;
+
+    // Catalog one file at a time so the per-file status reflects real progress and
+    // the CLIP pipeline is not asked to run many inferences concurrently.
+    for (const entry of entries) {
+      patch(entry.id, { status: 'cataloging' });
+      try {
+        const blob = await downsampleToBlob(entry.file);
+        const fd = new FormData();
+        fd.append('image', blob, 'upload.jpg');
+        const res = await uploadItem(fd);
+        if (!res.ok || !res.itemId) {
+          throw new Error(res.error ?? 'Upload failed');
+        }
+        patch(entry.id, { status: 'done', itemId: res.itemId });
+        okCount++;
+      } catch (err) {
+        patch(entry.id, {
+          status: 'failed',
+          error: err instanceof Error ? err.message : 'Upload failed',
+        });
+        failCount++;
       }
-      toast.success('Cataloged!');
-      router.push(`/wardrobe/${res.itemId}`);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Upload failed');
-      setPending(false);
+    }
+
+    setPending(false);
+    if (okCount > 0 && failCount === 0) {
+      toast.success(okCount === 1 ? 'Cataloged!' : `Cataloged ${okCount} items!`);
+    } else if (okCount > 0) {
+      toast.success(`Cataloged ${okCount}, ${failCount} failed.`);
+    } else {
+      toast.error('All uploads failed.');
     }
   };
+
+  const allDone = entries.length > 0 && entries.every((e) => e.status === 'done');
 
   return (
     <main className="mx-auto max-w-md animate-fade-up space-y-6 p-4 sm:p-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-3xl font-bold">Add item</h1>
+        <h1 className="text-3xl font-bold">Add items</h1>
         <Link
           href="/wardrobe"
           className="text-sm font-medium text-muted-foreground transition-colors hover:text-primary"
@@ -104,66 +154,83 @@ export default function UploadPage() {
         </Link>
       </div>
       <p className="text-sm text-muted-foreground">
-        Photograph a garment. We extract its dominant color locally; type, style,
-        fit and material come back as quick confirm chips. (Brand and size only
-        from a tag scan — never guessed.)
+        Photograph one or more garments. On-device AI reads category, color, pattern
+        and style locally — fit comes back as a quick confirm chip. (Brand and size
+        only from a tag scan — never guessed.)
       </p>
 
       <form onSubmit={onSubmit} className="space-y-4">
         <div className="space-y-2">
           <label htmlFor="image" className="block text-sm font-medium">
-            Photo
+            Photos
           </label>
           <input
             id="image"
             name="image"
             type="file"
             accept="image/*"
+            multiple
             capture="environment"
             disabled={pending}
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            onChange={onPick}
             className="block w-full text-sm text-muted-foreground file:mr-3 file:cursor-pointer file:rounded-full file:border-0 file:bg-primary file:px-4 file:py-1.5 file:text-sm file:font-medium file:text-primary-foreground hover:file:bg-primary/90"
           />
         </div>
 
-        {previewUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={previewUrl}
-            alt="Selected garment preview"
-            className="aspect-square w-full rounded-xl border object-cover bg-muted"
-          />
-        ) : (
+        {entries.length === 0 ? (
           <div className="flex aspect-square w-full items-center justify-center rounded-xl border border-dashed bg-muted text-sm text-muted-foreground">
-            No photo selected
+            No photos selected
           </div>
+        ) : (
+          <ul className="space-y-2">
+            {entries.map((entry) => (
+              <li
+                key={entry.id}
+                className="flex items-center gap-3 rounded-xl border bg-card p-2 shadow-card"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={entry.previewUrl}
+                  alt={`Garment ${entry.file.name}`}
+                  className="size-14 shrink-0 rounded-lg border object-cover bg-muted"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">{entry.file.name}</p>
+                  <p className={`text-xs ${STATUS_CLASS[entry.status]}`}>
+                    {STATUS_LABEL[entry.status]}
+                    {entry.status === 'failed' && entry.error ? ` — ${entry.error}` : ''}
+                  </p>
+                </div>
+                {entry.status === 'done' && entry.itemId ? (
+                  <Link
+                    href={`/wardrobe/${entry.itemId}`}
+                    className="shrink-0 text-xs font-medium text-primary hover:underline"
+                  >
+                    View
+                  </Link>
+                ) : null}
+              </li>
+            ))}
+          </ul>
         )}
 
-        <div className="space-y-2">
-          <label htmlFor="category" className="block text-sm font-medium">
-            Category
-          </label>
-          <select
-            id="category"
-            name="category"
-            value={category}
-            disabled={pending}
-            onChange={(e) =>
-              setCategory(e.target.value as (typeof CATEGORIES)[number])
-            }
-            className="w-full rounded-lg border border-input bg-card px-3 py-2 text-sm capitalize shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        {allDone ? (
+          <Button asChild className="w-full" variant="olive">
+            <Link href="/wardrobe">Go to wardrobe →</Link>
+          </Button>
+        ) : (
+          <Button
+            type="submit"
+            disabled={pending || entries.length === 0}
+            className="w-full"
           >
-            {CATEGORIES.map((c) => (
-              <option key={c} value={c} className="capitalize">
-                {c}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <Button type="submit" disabled={pending || !file} className="w-full">
-          {pending ? 'Cataloging…' : 'Catalog item'}
-        </Button>
+            {pending
+              ? 'Cataloging…'
+              : entries.length > 1
+                ? `Catalog ${entries.length} items`
+                : 'Catalog item'}
+          </Button>
+        )}
       </form>
     </main>
   );

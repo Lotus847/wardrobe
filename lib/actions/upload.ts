@@ -1,12 +1,13 @@
 'use server';
 
-// Upload Server Action — the local vision-catalog entry point.
+// Upload Server Action — the local AI vision-catalog entry point.
 //
-// Flow: client downsamples the photo to <=1568px (canvas) and POSTs the bytes as
-// FormData. Here we:
+// Flow: client downsamples each photo to <=1568px (canvas) and POSTs the bytes as
+// FormData. For each image we:
 //   1. save the bytes locally (lib/storage.saveImageBytes) -> /api/images/<name>,
 //   2. INSERT a draft `items` row (status='owned', is_recommendation=FALSE,
-//      primary_image_url=<url>),
+//      primary_image_url=<url>) with a PLACEHOLDER category — the local CLIP
+//      classifier in the catalog handler decides + overwrites the real category,
 //   3. enqueueJob('vision_catalog', {item_id, image_name}) — for PARITY with the
 //      cloud path (a real worker loop would drain this), and
 //   4. invoke the local handler INLINE (await visionCatalogLocal(job, pool)) so
@@ -17,6 +18,10 @@
 //
 // The inline call shares the app's POOLED pool; the handler wraps its own
 // transaction (it detects a Pool vs a checked-out client).
+//
+// Category is NO LONGER a user input: CLIP classifies it. The draft row is seeded
+// with a placeholder ('tops') purely to satisfy the NOT NULL items.category column
+// before the handler overwrites it. brand/size are NEVER fabricated (handler rule).
 import { revalidateTag } from 'next/cache';
 import type { Job } from '@wardrobe/db/types.js';
 import { enqueueJob } from '@wardrobe/db/queue.js';
@@ -25,14 +30,8 @@ import { TAGS } from '@/lib/queries';
 import { saveImageBytes } from '@/lib/storage';
 import { visionCatalogLocal } from '../../worker/src/handlers/vision-catalog-local';
 
-const VALID_CATEGORIES = new Set([
-  'tops',
-  'bottoms',
-  'outerwear',
-  'shoes',
-  'hats',
-  'accessories',
-]);
+/** Placeholder category for the draft row; CLIP overwrites it during cataloging. */
+const PLACEHOLDER_CATEGORY = 'tops';
 
 /** Map a few common image content-types / filenames to a storage extension. */
 function extFor(file: File): string {
@@ -51,62 +50,102 @@ export interface UploadResult {
   error?: string;
 }
 
+/**
+ * Catalog a SINGLE already-validated image File: save bytes → insert draft item →
+ * enqueue (parity) → inline-catalog (sharp color + on-device CLIP). Shared by both
+ * the single and bulk entry points. Does NOT revalidate (callers batch that).
+ */
+async function catalogOne(file: File): Promise<UploadResult> {
+  if (!(file instanceof File) || file.size === 0) {
+    return { ok: false, error: 'No image provided.' };
+  }
+  try {
+    const bytes = Buffer.from(await file.arrayBuffer());
+    const url = await saveImageBytes(bytes, extFor(file));
+    const imageName = url.split('/').pop()!;
+
+    const pool = getPool();
+
+    // INSERT the draft item with a placeholder category (CLIP overwrites it).
+    const { rows } = await pool.query(
+      `INSERT INTO items (status, category, is_recommendation, primary_image_url)
+       VALUES ('owned', $1::item_category, FALSE, $2)
+       RETURNING id`,
+      [PLACEHOLDER_CATEGORY, url],
+    );
+    const itemId = rows[0].id as string;
+
+    // Enqueue for parity with the cloud path (dedupe per item so a double-submit
+    // does not stack jobs).
+    await enqueueJob(
+      pool,
+      'vision_catalog',
+      { item_id: itemId, image_name: imageName },
+      { dedupeKey: `vision:${itemId}` },
+    );
+
+    // Invoke the handler INLINE (dev has no worker loop). Status-guarded, so a later
+    // real worker draining the queued row is a no-op.
+    const job = {
+      id: itemId,
+      type: 'vision_catalog',
+      status: 'running',
+      priority: 0,
+      payload: { item_id: itemId, image_name: imageName },
+      dedupe_key: `vision:${itemId}`,
+      run_after: new Date(),
+      attempts: 0,
+      max_attempts: 5,
+      locked_by: 'inline',
+      last_error: null,
+      created_at: new Date(),
+      started_at: new Date(),
+      finished_at: null,
+    } satisfies Job;
+    await visionCatalogLocal(job, pool);
+
+    return { ok: true, itemId };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Upload failed' };
+  }
+}
+
+/**
+ * Single-photo upload (kept for backward compatibility / any caller). Category is
+ * no longer required — CLIP classifies it; any 'category' form field is ignored.
+ */
 export async function uploadItem(formData: FormData): Promise<UploadResult> {
   const file = formData.get('image');
   if (!(file instanceof File) || file.size === 0) {
     return { ok: false, error: 'No image provided.' };
   }
+  const res = await catalogOne(file);
+  if (res.ok) revalidateTag(TAGS.wardrobe);
+  return res;
+}
 
-  // Category is one of the six taxonomy values; the local fallback cannot classify
-  // it, so the user picks one on the upload form (it becomes a confirm chip the
-  // catalog handler seeds). Default to 'tops' if omitted.
-  const rawCategory = String(formData.get('category') ?? 'tops');
-  const category = VALID_CATEGORIES.has(rawCategory) ? rawCategory : 'tops';
+/**
+ * Bulk multi-photo upload. Accepts every 'image' file on the FormData and catalogs
+ * each independently (one save + draft + inline-catalog per file). Returns a
+ * per-file result array in submission order; a single failure does not abort the
+ * rest (fail-soft per item). Revalidates once at the end if anything succeeded.
+ */
+export async function uploadItems(formData: FormData): Promise<UploadResult[]> {
+  const files = formData
+    .getAll('image')
+    .filter((f): f is File => f instanceof File && f.size > 0);
 
-  const bytes = Buffer.from(await file.arrayBuffer());
-  const url = await saveImageBytes(bytes, extFor(file));
-  const imageName = url.split('/').pop()!;
+  if (files.length === 0) {
+    return [{ ok: false, error: 'No images provided.' }];
+  }
 
-  const pool = getPool();
+  const results: UploadResult[] = [];
+  for (const file of files) {
+    // Sequential: each upload runs the CLIP pipeline; serialising avoids piling
+    // multiple ~150ms inferences (and the one-time model load) onto each other.
+    results.push(await catalogOne(file));
+  }
 
-  // INSERT the draft item.
-  const { rows } = await pool.query(
-    `INSERT INTO items (status, category, is_recommendation, primary_image_url)
-     VALUES ('owned', $1::item_category, FALSE, $2)
-     RETURNING id`,
-    [category, url],
-  );
-  const itemId = rows[0].id as string;
-
-  // Enqueue for parity with the cloud path (dedupe per item so a double-submit
-  // does not stack jobs).
-  await enqueueJob(
-    pool,
-    'vision_catalog',
-    { item_id: itemId, image_name: imageName },
-    { dedupeKey: `vision:${itemId}` },
-  );
-
-  // Invoke the handler INLINE (dev has no worker loop). Status-guarded, so a later
-  // real worker draining the queued row is a no-op.
-  const job = {
-    id: itemId,
-    type: 'vision_catalog',
-    status: 'running',
-    priority: 0,
-    payload: { item_id: itemId, image_name: imageName },
-    dedupe_key: `vision:${itemId}`,
-    run_after: new Date(),
-    attempts: 0,
-    max_attempts: 5,
-    locked_by: 'inline',
-    last_error: null,
-    created_at: new Date(),
-    started_at: new Date(),
-    finished_at: null,
-  } satisfies Job;
-  await visionCatalogLocal(job, pool);
-
-  revalidateTag(TAGS.wardrobe);
-  return { ok: true, itemId };
+  if (results.some((r) => r.ok)) revalidateTag(TAGS.wardrobe);
+  return results;
 }
