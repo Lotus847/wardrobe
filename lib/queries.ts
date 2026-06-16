@@ -435,8 +435,10 @@ export interface PendingPurchase {
 }
 
 /** Recommended-lineage deck, ordered cohesion_score DESC (shoes excluded upstream). */
-export const getDeck = unstable_cache(
-  async (): Promise<DeckItem[]> => {
+// NOT cached: discovery can populate recommendations out-of-band (worker/inline)
+// and unstable_cache persists to .next/cache across restarts — a stale empty deck
+// would stick. A per-request read is cheap for one user and always current.
+export const getDeck = async (): Promise<DeckItem[]> => {
     const pool = getPool();
     const { rows } = await pool.query(
       `SELECT
@@ -456,10 +458,7 @@ export const getDeck = unstable_cache(
       ...r,
       cohesion_score: r.cohesion_score == null ? null : Number(r.cohesion_score),
     })) as DeckItem[];
-  },
-  ['deck'],
-  { tags: [TAGS.deck] },
-);
+};
 
 /** Open cart lane (status='cart'), newest first. */
 export const getCart = unstable_cache(
@@ -532,12 +531,14 @@ export const getPurchasesPending = unstable_cache(
  * Ordered by cohesion_score desc; archived items are excluded so a mid-pending
  * archive drops the outfit from "today".
  */
-export const getOutfitsForClimate = (
+// NOT cached: /outfits lazy-generates during render then immediately re-reads.
+// A cached read would return the stale pre-generation [] (revalidateTag is illegal
+// mid-render, and the render-safe ensureOutfits deliberately does not revalidate).
+// A per-request read is cheap for a single user and always reflects fresh rows.
+export const getOutfitsForClimate = async (
   date: string,
   zone: 'chicago_cold' | 'miami_warm' | 'all_climate',
-) =>
-  unstable_cache(
-    async (): Promise<OutfitView[]> => {
+): Promise<OutfitView[]> => {
       const pool = getPool();
       const { rows } = await pool.query(
         `SELECT
@@ -591,10 +592,7 @@ export const getOutfitsForClimate = (
             r.cohesion_score == null ? null : Number(r.cohesion_score),
         }),
       ) as OutfitView[];
-    },
-    ['outfits', date, zone],
-    { tags: [TAGS.outfits] },
-  )();
+};
 
 // ----------------------------------------------------------------------------
 // Phase-0 legacy helpers (kept for the worker-status route; harmless).

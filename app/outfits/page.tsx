@@ -6,7 +6,7 @@
 import Link from 'next/link';
 import { connection } from 'next/server';
 import { getPreferences, getOutfitsForClimate, type OutfitView, type OutfitSlotItem } from '@/lib/queries';
-import { generateOutfits } from '@/lib/actions/outfits';
+import { ensureOutfits } from '@/lib/outfit-runtime';
 import { OutfitActions } from './_components/outfit-actions';
 import { RegenerateButton } from './_components/regenerate-button';
 import { Card } from '@/components/ui/card';
@@ -94,7 +94,7 @@ export default async function OutfitsPage({
   let outfits = await getOutfitsForClimate(date, zone);
   let climateFailSoft = false;
   if (outfits.length === 0) {
-    const gen = await generateOutfits(date, zone);
+    const gen = await ensureOutfits(date, zone);
     climateFailSoft = gen.climateFailSoft ?? false;
     outfits = await getOutfitsForClimate(date, zone);
   }
