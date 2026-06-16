@@ -344,6 +344,12 @@ export interface DeckItem {
   last_verify_fail_soft: boolean;
 }
 
+/** One per-size availability verdict (recommendation_sizes), for cart chips. */
+export interface CartSize {
+  size_label: string;
+  stock: StockStatus;
+}
+
 /** An open cart line (status='cart', removed_at IS NULL) + its recommendation. */
 export interface CartItem {
   id: string;
@@ -364,6 +370,8 @@ export interface CartItem {
   is_premium: boolean | null;
   stock_status: StockStatus | null;
   last_verify_fail_soft: boolean | null;
+  /** Per-size availability verdicts (recommendation_sizes), ordered by label. */
+  sizes: CartSize[];
 }
 
 /** A pending purchase (status='purchased' + its latest unconfirmed click). */
@@ -420,7 +428,18 @@ export const getCart = unstable_cache(
          c.added_at, c.compatibility_flag,
          r.id AS recommendation_id, b.name AS brand_name,
          r.product_url, r.title, r.price_cents, r.currency, r.is_premium,
-         r.stock_status, r.last_verify_fail_soft
+         r.stock_status, r.last_verify_fail_soft,
+         COALESCE(
+           (
+             SELECT json_agg(
+               json_build_object('size_label', rs.size_label, 'stock', rs.stock)
+               ORDER BY rs.size_label
+             )
+             FROM recommendation_sizes rs
+             WHERE rs.recommendation_id = r.id
+           ),
+           '[]'::json
+         ) AS sizes
        FROM items i
        JOIN cart c ON c.item_id = i.id
        LEFT JOIN recommendations r ON r.item_id = i.id
