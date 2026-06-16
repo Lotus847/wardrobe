@@ -1,35 +1,57 @@
-// Local vision-catalog handler — the NO-Claude-key fallback extractor.
+// Local vision-catalog handler — the NO-Claude-key local-AI extractor.
 //
 // Contract (spec §680, "→ owned" persistence transaction) preserved verbatim so a
 // later real-Claude swap is a drop-in: every attribute is written as a
 // {value, confidence, source} triple into item_attributes (UNIQUE (item_id,
 // attr_name)); the job still flows through the `vision_catalog` queue; only the
-// EXTRACTOR is local. Here that extractor is `sharp` dominant-color analysis.
+// EXTRACTOR is local. Here that extractor is `sharp` dominant-color analysis PLUS
+// an on-device CLIP zero-shot classifier (lib/vision-clip.ts) for category /
+// pattern / style.
 //
-// HARD RULE: the local fallback infers exactly ONE real value — dominant_color
-// (source='inferred', auto-settled needs_confirmation=FALSE, mirrored into
-// items.dominant_color_hex). category/style/fit/material are seeded as
-// needs_confirmation=TRUE "confirm chips" (the user settles them; category carries
-// the item's known category value, the rest stay NULL placeholders — we do NOT
-// invent style/fit/material). brand/size stay NULL (source='inferred', no confirm
-// guess): they are authoritative ONLY from a tag OCR, so we NEVER fabricate them.
+// HARD RULE: brand/size stay NULL (source='inferred', no confirm guess): they are
+// authoritative ONLY from a tag OCR, so we NEVER fabricate them. Inferred values:
+//   - dominant_color : sharp, high confidence, auto-settled (needs_confirmation=FALSE),
+//                      mirrored into items.dominant_color_hex.
+//   - category       : CLIP — written to items.category (replaces the form's
+//                      placeholder pick) and as a settled attribute.
+//   - style, pattern : CLIP — auto-settled when confident, else a confirm chip
+//                      (needs_confirmation = score < CONFIRM_THRESHOLD).
+//   - fit            : CLIP cannot reliably read fit → stays a NULL confirm chip.
+//   - material       : not inferable locally → NULL confirm chip.
 //
-// Module resolution note: this imports the pure color fn from lib/images.ts via a
-// relative `.js` specifier (NodeNext). lib/images.ts has no relative imports of its
-// own (only the `sharp` bare specifier), so it resolves cleanly here without
-// duplicating the function into core. lib/storage.ts is imported the same way for
-// the on-disk image read (same UPLOAD_DIR the upload action wrote to).
+// FAIL-SOFT: if CLIP throws (model download/runtime issue) we fall back to the
+// color-only behavior with a default category so an upload never crashes.
+//
+// Module resolution note: this imports pure fns from lib/images.ts and
+// lib/vision-clip.ts via relative `.js` specifiers (NodeNext). Both modules import
+// ONLY bare specifiers (`sharp`, `@huggingface/transformers`), so they resolve
+// cleanly here without duplicating their logic into core. lib/storage.ts is
+// imported the same way for the on-disk image read (same UPLOAD_DIR the upload
+// action wrote to).
 import { readFile } from 'node:fs/promises';
 import type { Pool, PoolClient } from 'pg';
 import type { Job } from '@wardrobe/db/types.js';
 import { getWorkerPool } from '@wardrobe/db/client.js';
 import { dominantColorHex, downscale } from '../../../lib/images.js';
 import { resolveStoredPath } from '../../../lib/storage.js';
+import {
+  classifyGarment,
+  type ClipClassifier,
+  type GarmentClassification,
+  type ItemCategory,
+} from '../../../lib/vision-clip.js';
+
+/** Below this CLIP top-label score, an inferred attr is surfaced as a confirm chip. */
+const CONFIRM_THRESHOLD = 0.55;
+
+/** Category used when CLIP is unavailable (fail-soft) and the item had none yet. */
+const FALLBACK_CATEGORY: ItemCategory = 'tops';
 
 type Db = Pool | PoolClient;
 
-/** Local fallback "model" name recorded on the vision_jobs audit row. */
-export const LOCAL_VISION_MODEL = 'local-sharp-fallback';
+/** Local extractor "model" name recorded on the vision_jobs audit row (sharp color
+ * + on-device CLIP zero-shot classification). */
+export const LOCAL_VISION_MODEL = 'local-clip-sharp';
 
 interface VisionCatalogPayload {
   item_id: string;
@@ -50,8 +72,16 @@ function isPool(db: Db): db is Pool {
  * tests inject a pool/client. When `db` is a Pool (or omitted → the worker pool),
  * the work runs inside its own BEGIN/COMMIT transaction; when a PoolClient is
  * passed (e.g. the rolled-back test client), it runs on that existing transaction.
+ *
+ * `classify` is an optional injected CLIP classifier (defaults to the real
+ * lib/vision-clip pipeline) so tests can drive the full CLIP→DB write path with a
+ * deterministic fake — the real model never runs under the offline test guard.
  */
-export async function visionCatalogLocal(job: Job, db?: Db): Promise<void> {
+export async function visionCatalogLocal(
+  job: Job,
+  db?: Db,
+  classify?: ClipClassifier,
+): Promise<void> {
   const payload = job.payload as unknown as VisionCatalogPayload;
   const itemId = payload.item_id;
   if (!itemId) throw new Error('vision_catalog: payload.item_id is required');
@@ -62,7 +92,7 @@ export async function visionCatalogLocal(job: Job, db?: Db): Promise<void> {
     const client = await target.connect();
     try {
       await client.query('BEGIN');
-      await runCatalog(client, itemId, payload.image_name);
+      await runCatalog(client, itemId, payload.image_name, classify);
       await client.query('COMMIT');
     } catch (err) {
       await client.query('ROLLBACK');
@@ -72,19 +102,40 @@ export async function visionCatalogLocal(job: Job, db?: Db): Promise<void> {
     }
   } else {
     // Caller owns the transaction (inline upload action client / rolled-back test).
-    await runCatalog(target, itemId, payload.image_name);
+    await runCatalog(target, itemId, payload.image_name, classify);
   }
 }
 
-/** Compute the dominant color of the saved image; throws if no bytes are available. */
-async function extractDominantColor(imageName?: string): Promise<string> {
+/** Read the saved image's bytes (safety-net downscaled); throws if no name given. */
+async function readSafeImage(imageName?: string): Promise<Buffer> {
   if (!imageName) {
-    throw new Error('vision_catalog: payload.image_name is required for local color extraction');
+    throw new Error('vision_catalog: payload.image_name is required for local extraction');
   }
   const path = resolveStoredPath(imageName);
   const bytes = await readFile(path);
-  const safe = await downscale(bytes); // server-side safety-net resize
-  return dominantColorHex(safe);
+  return downscale(bytes); // server-side safety-net resize
+}
+
+/**
+ * Run the on-device CLIP classifier, fail-soft: a model download/runtime error
+ * returns `null` so cataloging still completes (color-only) rather than crashing
+ * the upload. The bytes are already the downscaled image.
+ */
+async function classifyGarmentSafe(
+  safe: Buffer,
+  classify?: ClipClassifier,
+): Promise<GarmentClassification | null> {
+  try {
+    return await classifyGarment(safe, classify);
+  } catch (err) {
+    console.warn('[vision] CLIP classify failed — falling back to color-only:', err);
+    return null;
+  }
+}
+
+/** confidence bucket from a CLIP score: >=CONFIRM_THRESHOLD settles, else a chip. */
+function confidenceFor(score: number): 'high' | 'medium' {
+  return score >= CONFIRM_THRESHOLD ? 'high' : 'medium';
 }
 
 /**
@@ -97,6 +148,7 @@ async function runCatalog(
   c: PoolClient,
   itemId: string,
   imageName: string | undefined,
+  classify?: ClipClassifier,
 ): Promise<void> {
   // --- status guard: skip if already cataloged (no double-processing) ---------
   const existing = await c.query(
@@ -109,18 +161,41 @@ async function runCatalog(
   if (existing.rows[0].cataloged_at != null) {
     return; // already cataloged — idempotent no-op
   }
-  const category: string = existing.rows[0].category;
+  const priorCategory: ItemCategory | null = existing.rows[0].category ?? null;
 
-  const hex = await extractDominantColor(imageName);
+  // Read the image bytes ONCE, then run both extractors over them.
+  const safe = await readSafeImage(imageName);
+  const hex = await dominantColorHex(safe);
+  const clip = await classifyGarmentSafe(safe, classify); // null on fail-soft
+
+  // CLIP decides the category; fail-soft keeps the prior/placeholder category (or
+  // a default) so the NOT NULL items.category column is always satisfied.
+  const category: ItemCategory = clip?.category ?? priorCategory ?? FALLBACK_CATEGORY;
 
   // --- 1+2. Upsert item_attributes (skip user_edited; needs_confirmation rule) -
-  // The ONE inferred real value: dominant_color, high confidence, auto-settled.
+  // dominant_color: sharp, high confidence, auto-settled.
   await upsertAttribute(c, itemId, 'dominant_color', hex, 'high');
-  // Confirm chips: category carries the item's known category; style/fit/material
-  // are NULL placeholders the user (or a later Claude pass) settles. All medium →
-  // needs_confirmation=TRUE.
-  await upsertAttribute(c, itemId, 'category', category, 'medium');
-  await upsertAttribute(c, itemId, 'style', null, 'medium');
+  // category: CLIP's pick (or the fail-soft category), settled (high) since it now
+  // drives items.category — a real value, never fabricated.
+  await upsertAttribute(c, itemId, 'category', category, 'high');
+  // style + pattern: CLIP words, auto-settled when confident else a confirm chip.
+  // When CLIP is unavailable they stay NULL confirm chips (user/later pass settles).
+  await upsertAttribute(
+    c,
+    itemId,
+    'style',
+    clip?.style ?? null,
+    clip ? confidenceFor(clip.styleConfidence) : 'medium',
+  );
+  await upsertAttribute(
+    c,
+    itemId,
+    'pattern',
+    clip?.pattern ?? null,
+    clip ? confidenceFor(clip.patternConfidence) : 'medium',
+  );
+  // fit: CLIP cannot reliably read fit → always a NULL confirm chip. material: not
+  // inferable locally → NULL confirm chip.
   await upsertAttribute(c, itemId, 'fit', null, 'medium');
   await upsertAttribute(c, itemId, 'material', null, 'medium');
   // brand/size: authoritative only from a tag OCR → NEVER fabricated. Recorded as
@@ -130,17 +205,25 @@ async function runCatalog(
   await upsertAttribute(c, itemId, 'size', null, 'high');
 
   // --- 3. Mirror HIGH-confidence resolved values into items.* ------------------
-  // Only dominant_color is high-confidence here; brand/size are NULL (do not
-  // overwrite). climate_zone defaults to all_climate; formality_rank left NULL.
+  // dominant_color + category resolve here; pattern/style mirror their settled
+  // value (NULL when CLIP unavailable or low-confidence) for fast query/cohesion.
+  // brand/size are NULL (do not overwrite). climate_zone defaults to all_climate.
   // --- 5+7. defaults + cataloged_at -------------------------------------------
+  const settledStyle =
+    clip && clip.styleConfidence >= CONFIRM_THRESHOLD ? clip.style : null;
+  const settledPattern =
+    clip && clip.patternConfidence >= CONFIRM_THRESHOLD ? clip.pattern : null;
   await c.query(
     `UPDATE items
         SET dominant_color_hex = $2,
+            category = $3::item_category,
+            style = COALESCE($4, style),
+            pattern = COALESCE($5, pattern),
             climate_zone = COALESCE(climate_zone, 'all_climate'),
             cataloged_at = now(),
             updated_at = now()
       WHERE id = $1`,
-    [itemId, hex],
+    [itemId, hex, category, settledStyle, settledPattern],
   );
 
   // --- 6. vision_jobs audit row -----------------------------------------------

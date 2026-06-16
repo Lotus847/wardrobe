@@ -22,6 +22,7 @@
     "pretest": "node scripts/assert-test-env.mjs"
   },
   "dependencies": {
+    "@huggingface/transformers": "^4.2.0",
     "@radix-ui/react-label": "^2.1.10",
     "@radix-ui/react-select": "^2.3.1",
     "@radix-ui/react-separator": "^1.1.9",

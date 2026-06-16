@@ -1,7 +1,11 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ['pg', 'sharp'],
+  // pg + sharp are native; @huggingface/transformers + onnxruntime-node are the
+  // large/native local-vision stack. All are externalized so `next build` and the
+  // server runtime load them as Node externals instead of trying to bundle the
+  // native .node addons / multi-MB model runtime into the server chunks.
+  serverExternalPackages: ['pg', 'sharp', '@huggingface/transformers', 'onnxruntime-node'],
   images: {
     remotePatterns: [
       { protocol: 'https', hostname: '*.public.blob.vercel-storage.com' },
