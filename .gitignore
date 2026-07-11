@@ -49,3 +49,7 @@ coverage/
 # local worker scratch / fixtures cache
 worker/.cache/
 tmp/
+
+# graphify: commit only the queryable graph, not generated reports/viz
+graphify-out/*
+!graphify-out/graph.json
