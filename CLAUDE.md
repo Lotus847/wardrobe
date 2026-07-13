@@ -1,4 +1,25 @@
+# wardrobe — Claude Code operating manual
 
+Personal single-user wardrobe app (catalog + discovery + outfits), Next.js + local AI
+vision — fully built, no accounts, runs via `pnpm install && pnpm dev`.
+
+## The landmine that keeps biting (re-litigated 5+ sessions — believe this)
+
+The local vision stack (`@huggingface/transformers` → `onnxruntime-node`, `sharp`) is
+**native `.node` addons** and must stay OUT of the Next.js client/server-action bundle:
+- Vision inference runs ONLY behind `app/api` **route handlers** — never imported from
+  `'use client'` pages or server actions.
+- Keep the `webpack isServer externals` block in `next.config.ts` — removing it breaks
+  the build in non-obvious ways.
+- Model weights persist under **`$LOCAL_DATA_DIR/models`** — never in `node_modules`
+  cache (blown away by every `pnpm install`).
+
+## Conventions
+- `windowsHide: true` on every spawned child process (`scripts/dev.ts`) — no stray
+  console windows.
+- Single-user local app: no auth/accounts scaffolding; keep it that way.
+
+Long-term project state lives in the Obsidian vault note [[project-wardrobe]].
 
 ## Graphify — code knowledge graph (token saver)
 
